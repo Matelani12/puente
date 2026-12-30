@@ -425,7 +425,7 @@ fn reaccionar(host: &mut dyn ServerHost, t: &Todo, r: &Reaccion, valor: &Value, 
     for e in &r.efectos {
         efectos.push((host.effect_key(&e.id).ok_or_else(|| format!("no existe el efecto {}", e.id))?, e));
     }
-    let vivo = sitio.jugador.and_then(|j| host.living(j.entity()));
+    let vivo = sitio.jugador.and_then(|j| juego::cuerpo(host, j).and_then(|c| host.living(c)));
     let valor_de = |v: &str, o: &str| t.valor_de(v, o);
     // Con precio, es un trato: o se paga todo y se da todo, o no se hace nada.
     let trato = !r.paga.is_empty();
@@ -525,11 +525,12 @@ pub fn pulso(host: &mut dyn ServerHost) {
         return;
     }
     for jugador in host.players().server_players() {
-        if host.living(jugador.entity()).and_then(|v| v.alive(host)) != Some(true) {
+        let Some(cuerpo) = juego::cuerpo(host, jugador) else { continue };
+        if host.living(cuerpo).and_then(|v| v.alive(host)) != Some(true) {
             continue;
         }
         let sitio = Sitio { lugar: juego::donde_esta(host, jugador), jugador: Some(jugador), lado: None };
-        let agachado = jugador.entity().is_shift_key_down(host) == Some(true);
+        let agachado = cuerpo.is_shift_key_down(host) == Some(true);
         hacer(host, &t, &toca, &json!({puro::AGACHADO: if agachado { "si" } else { "no" }}), &sitio);
     }
 }

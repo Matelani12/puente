@@ -1,6 +1,6 @@
 //! Lo que el propio puente ofrece, por la misma puerta que un mod y fuera del núcleo:
 //! `puente:material` a partir de las etiquetas `c:ingots/<metal>`, y lo de `auto` y `formas`.
-use crate::formas;
+use crate::{formas, propiedades};
 use mod_api::{Identifier, ServerHost, TagMembers};
 use serde_json::{Value, json};
 
@@ -12,6 +12,7 @@ pub fn puerta(host: &mut dyn ServerHost, op: &str, entrada: &str) -> Result<Stri
         "anuncio" => Ok(json!({
             "contrato": [1, 0], "mod": "puente", "version": env!("CARGO_PKG_VERSION"),
             "datos": std::iter::once(TIPO)
+                .chain([propiedades::TIPO])
                 .chain(crate::auto::TIPOS)
                 .chain(formas::puro::FORMAS)
                 .map(|t| json!({"tipo": t, "version": [1, 0]}))
@@ -24,6 +25,10 @@ pub fn puerta(host: &mut dyn ServerHost, op: &str, entrada: &str) -> Result<Stri
             let tipo = serde_json::from_str::<Value>(entrada).ok().and_then(|v| v["tipo"].as_str().map(str::to_owned));
             let entradas = match tipo.as_deref().and_then(|t| crate::auto::datos(t).or_else(|| formas::datos(t))) {
                 Some(entradas) => entradas,
+                None if tipo.as_deref() == Some(propiedades::TIPO) => {
+                    let metales = metales(host)?;
+                    propiedades::datos(host, &metales)
+                }
                 None => metales(host)?,
             };
             Ok(Value::Array(entradas).to_string())
@@ -64,4 +69,12 @@ fn metales(host: &mut dyn ServerHost) -> Result<Vec<Value>, String> {
         salida.push(json!({"id": &etiqueta[PREFIJO.len()..], "valor": {"etiqueta": etiqueta, "items": items}}));
     }
     Ok(salida)
+}
+
+/// `/puente materiales`: lo que se sabe de cada metal.
+pub fn materiales(host: &mut dyn ServerHost) -> Vec<String> {
+    match metales(host) {
+        Ok(m) => propiedades::informe(&propiedades::datos(host, &m)),
+        Err(e) => vec![e],
+    }
 }

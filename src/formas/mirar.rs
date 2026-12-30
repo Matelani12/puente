@@ -38,7 +38,7 @@ impl Mirado {
 
 /// El bloque que tiene delante.
 pub fn apuntado(host: &mut dyn ServerHost, jugador: PlayerRef) -> Option<(LevelRef, [i32; 3], String)> {
-    let e = jugador.entity();
+    let e = super::juego::cuerpo(host, jugador)?;
     let pos = e.pick(host, LEJOS, false).filter(|h| !h.miss)?.block;
     let nivel = e.level(host)?;
     let bloque = nivel.block_state(host, pos).and_then(|s| s.block().id(host).map(str::to_owned)).unwrap_or_default();

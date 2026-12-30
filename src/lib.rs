@@ -7,6 +7,7 @@ mod jei;
 mod material;
 mod menu;
 mod nucleo;
+mod propiedades;
 
 use mod_api::{AddServerReloadListenersEvent, ClientHost, Command, CommandArgumentValue, CommandInvocation, CommandSource, DataPackFilesEvent, Hooks, HostRegistries, HostSide, ItemCraftedEvent, LivingDeathPostEvent, LivingEntityUseItemFinishEvent, PlayerDestroyedBlockEvent, PlayerRef, Registrar, RegisterCommandsEvent, RegistrationContext, RegistryKey, RegistryOptions, ReloadContext, ScreenClosingEvent, ScreenInitPostEvent, ServerHost, ServerStartedEvent, ServerStoppedEvent, ServerTickEvent, ServerTickPhase, TagsUpdateCause, TagsUpdatedEvent, Text};
 use nucleo::Puerta;
@@ -72,6 +73,7 @@ impl Hooks for Puente {
         log::info!("puente: registrado");
         r.declare_registry(PUERTA, RegistryOptions::new());
         r.register_entry(PUERTA, "puente:puerta", Arc::new(nucleo::puerta));
+        propiedades::publicar(r);
         jei::publicar(r);
         jei::conexiones::registrar(r);
         formas::conversor::registrar(r);
@@ -200,6 +202,13 @@ impl Hooks for Puente {
         for uso in ["puente mecanicas", "puente mechanics"] {
             event.commands.push(Command::new(uso).executes(|host: &mut dyn ServerHost, source: &CommandSource, _| {
                 let lineas = formas::mecanicas(host);
+                decir(host, source, lineas);
+                Ok(1)
+            }));
+        }
+        for uso in ["puente materiales", "puente materials"] {
+            event.commands.push(Command::new(uso).executes(|host: &mut dyn ServerHost, source: &CommandSource, _| {
+                let lineas = material::materiales(host);
                 decir(host, source, lineas);
                 Ok(1)
             }));

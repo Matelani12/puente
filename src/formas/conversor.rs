@@ -113,7 +113,7 @@ impl BlockPart for Conversor {
     fn use_without_item(&self, host: HostSide, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
         let HostSide::Server(host) = host else { return Some(InteractionResult::Success) };
         let jugador = host.player(event.click.player)?;
-        let nivel = jugador.entity().level(host)?;
+        let nivel = juego::cuerpo(host, jugador)?.level(host)?;
         let p = event.click.pos;
         if super::panel::abrir(host, jugador, nivel, p) {
             return Some(InteractionResult::Success);

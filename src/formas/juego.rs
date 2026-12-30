@@ -3,7 +3,7 @@
 //! Así las reglas alcanzan también a mods que nunca oyeron hablar del puente.
 use super::{Sitio, ocurrir, puro};
 use mod_api::{
-    Capability, Direction, ENERGY, EnergyHandler, FLUIDS, FluidResource, FluidStack, HostSide, HostTransaction, ITEMS, Identifier, ItemCraftedEvent, ItemResource, ItemStack,
+    Capability, Direction, ENERGY, EnergyHandler, EntityRef, FLUIDS, FluidResource, FluidStack, HostSide, HostTransaction, ITEMS, Identifier, ItemCraftedEvent, ItemResource, ItemStack,
     LevelRef, LivingDeathPostEvent, LivingEntityUseItemFinishEvent, PlayerDestroyedBlockEvent, PlayerRef, ResourceHandler, ServerHost, TransactionContext,
 };
 use serde_json::{Value, json};
@@ -60,11 +60,17 @@ fn niveles(host: &dyn ServerHost) -> Vec<LevelRef> {
 
 /// El mundo del bloque que está en su turno.
 pub fn nivel_de_aqui(host: &dyn ServerHost) -> Option<LevelRef> {
-    niveles(host).into_iter().find(|l| l.in_place(host))
+    host.level(host.dimension())
+}
+
+/// El cuerpo del jugador ahora mismo; nada mientras no lo tenga. Es el único sitio que lo pide:
+/// en el Sunrise nuevo cambia solo esta línea (ver `herramientas/puente_pc.sh`).
+pub fn cuerpo(_host: &dyn ServerHost, jugador: PlayerRef) -> Option<EntityRef> {
+    Some(jugador.entity())
 }
 
 pub fn donde_esta(host: &dyn ServerHost, jugador: PlayerRef) -> Option<(LevelRef, [i32; 3])> {
-    let e = jugador.entity();
+    let e = cuerpo(host, jugador)?;
     Some((e.level(host)?, e.block_position(host)?))
 }
 
@@ -148,7 +154,7 @@ pub fn sumar(host: &mut dyn ServerHost, nombre: &str, s: &Sitio, n: i64, simular
 }
 
 fn vivo(host: &dyn ServerHost, s: &Sitio) -> Option<mod_api::LivingRef> {
-    host.living(s.jugador?.entity())
+    host.living(cuerpo(host, s.jugador?)?)
 }
 
 /// Quitar vida así no mata: deja al menos medio corazón.
@@ -303,7 +309,7 @@ pub fn rotura(host: HostSide, e: &PlayerDestroyedBlockEvent) {
     let HostSide::Server(host) = host else { return };
     let Some(jugador) = host.players().acting_player() else { return };
     let bloque = e.state.block().id(host).map(str::to_owned);
-    let lugar = jugador.entity().level(host).map(|l| (l, e.pos));
+    let lugar = cuerpo(host, jugador).and_then(|c| c.level(host)).map(|l| (l, e.pos));
     contar(host, "puente:romper", Some(jugador), lugar, json!({"bloque": bloque}));
 }
 

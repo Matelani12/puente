@@ -211,7 +211,8 @@ fn candidatos(
 
 fn atender(host: &mut dyn ServerHost, jugador: PlayerRef, v: &Value) {
     let pos: Option<[i32; 3]> = serde_json::from_value(v["pos"].clone()).ok();
-    let (Some(pos), Some(nivel), Some(yo)) = (pos, jugador.entity().level(host), jugador.entity().position(host)) else { return };
+    let Some(cuerpo) = juego::cuerpo(host, jugador) else { return };
+    let (Some(pos), Some(nivel), Some(yo)) = (pos, cuerpo.level(host), cuerpo.position(host)) else { return };
     let lejos: f64 = (0..3).map(|i| (yo[i] - f64::from(pos[i]) - 0.5).powi(2)).sum();
     // `lados` comprueba que ahí haya un conversor cargado.
     // Quien solo mira no toca nada.

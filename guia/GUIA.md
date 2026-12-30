@@ -25,6 +25,14 @@ Los formatos exactos están en [CONTRATO.md](../CONTRATO.md). [English](GUIDE.md
 > Si una receta pide una etiqueta que ningún archivo declara, el juego **no arranca** (Starling 0.9.3).
 > Declárala aunque sea vacía: `data/c/tags/item/ingots/tin.json` con `{"values": []}`.
 
+**Tu metal en las herramientas de otros mods (0.17.0).** Si tu mod tiene un pico (o hacha, pala, azada) que se repara con tu
+lingote (`minecraft:repairable`), Puente averigua su durabilidad, velocidad, daño, nivel y color, y un mod que fabrique cosas
+con materiales puede usarlo. Tinkers' 1.1.4 lo hace: cabezales, mangos y uniones de tu metal, pintados de su color.
+Compruébalo con `/puente materiales`. Un metal sin herramienta propia no se ofrece: Puente no se inventa números.
+
+**¿Tu mod fabrica cosas con materiales?** Pide `puente:propiedades` a la puerta de Puente y tendrás los metales de los demás
+mods. Los campos y cómo pedir el color están en `CONTRATO.md`, última sección.
+
 ## 2. Una mecánica propia (una función)
 
 [`plantilla/`](plantilla/) es un mod completo y pequeño. Para un mod nuevo, cópiala y cambia `mi_mod` por tu id.

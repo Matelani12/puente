@@ -366,3 +366,21 @@ Opciones → Mods → Puente → Config: los mods con los que se une cada uno y 
 - Una cantidad de un mod vale lo que diga una regla que ya la cambie por algo conocido. **Para fijar el precio justo de tu maná,
   trae en tu mod una regla que lo una con un objeto del juego.** Sin eso se calcula por el máximo del bloque y sale como aproximado.
 - No se propone lo que ya hace otra regla ni lo que, al volver, daría recursos gratis.
+
+## Cómo es cada material (desde la 0.17.0)
+
+`puente:propiedades`: una entrada por cada `c:ingots/<x>`, para el mod que hace cosas con materiales (herramientas, piezas…):
+
+    {"id": "thaumium", "origen": "puente", "valor": {"nombre": "Thaumium", "items": ["thaumcraft:thaumium_ingot"], "color": "63548F",
+     "herramienta": {"durabilidad": 500, "velocidad": 7.0, "dano": 2.5, "nivel": "diamond", "de": ["thaumcraft:thaumium_pickaxe"]}}}
+
+- **Nada se inventa.** `herramienta` sale de las herramientas que se reparan con ese lingote y solo con él, la mejor clase
+  primero (pico, espada, hacha, pala, azada). Sin ninguna que pique, el campo no está: ese material no sirve para herramientas.
+- `dano` es el del material (el pico suma 1 y la espada 3 aparte, como en el juego). `nivel`: `wooden`, `stone`, `iron`,
+  `diamond` o `netherite`; el de un mod con niveles suyos es el mejor del juego que no pica menos cosas.
+- `color` (`RRGGBB`) sale del dibujo del lingote. **El servidor no tiene dibujos**, tampoco en un mundo propio, así que lo normal
+  es que falte: se pide en el juego del jugador, en el registro `puente:color_v1`, entrada `puente:color`:
+  `Arc<dyn Fn(&dyn Host, &str) -> Option<String> + Send + Sync>` (el texto es el id del objeto).
+- El dueño del material puede anunciar su propia entrada `puente:propiedades`, con los campos que quiera: manda sobre la del puente.
+- Quien lo use: guardar el id del material, no sus números; si un día falta, dejar el objeto como estaba.
+- `/puente materiales` (`/puente materials`) enseña la lista. Lo usa Tinkers' 1.1.4.

@@ -45,6 +45,11 @@ pub fn decir(en: bool, texto: &str) -> String {
 /// Se prueban en orden: lo concreto antes que lo general. Cada `{}` vale por cualquier texto, el más
 /// corto posible, y también se traduce.
 const FRASES: &[(&str, &str)] = &[
+    // `/puente materiales`
+    ("Materiales que otros mods pueden usar:", "Materials other mods can use:"),
+    ("Ningún mod trae metales con etiqueta c:ingots", "No mod brings metals with a c:ingots tag"),
+    ("- {}: sin herramientas propias", "- {}: no tools of its own"),
+    ("- {}: dura {}, pica a {}, daño {}, nivel {}", "- {}: durability {}, mining speed {}, damage {}, level {}"),
     ("no se pudo recargar tras cambiar el menú: sal del mundo y vuelve a entrar", "could not reload after the menu change: leave the world and enter again"),
     // La pantalla del conversor
     ("Hecho: vale para todos los conversores", "Done: it works in every converter"),

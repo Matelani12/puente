@@ -23,6 +23,14 @@ The exact formats are in [CONTRATO.md](../CONTRATO.md) (in Spanish). [Español](
 > If a recipe asks for a tag that no file declares, the game **does not start** (Starling 0.9.3).
 > Declare it, even empty: `data/c/tags/item/ingots/tin.json` with `{"values": []}`.
 
+**Your metal inside other mods' tools (0.17.0).** If your mod has a pickaxe (or axe, shovel, hoe) repaired with your ingot
+(`minecraft:repairable`), Puente works out its durability, speed, damage, level and colour, and a mod that builds things
+out of materials can use it. Tinkers' 1.1.4 does: tool heads, handles and bindings of your metal, tinted with its colour.
+Check it with `/puente materials`. Without a tool of its own a metal is not offered: Puente does not make numbers up.
+
+**Does your mod build things out of materials?** Ask Puente's door for `puente:propiedades` and you get every other mod's
+metals. The fields and the colour call are in `CONTRATO.md`, last section.
+
 ## 2. A mechanic of your own (one function)
 
 [`plantilla/`](plantilla/) is a small, complete mod (its comments are in Spanish). For a new mod, copy it and change
