@@ -1,0 +1,15 @@
+id = "puente"
+name = "Puente"
+version = "0.9.0"
+description = "Connects mods with different mechanics, even if they have never heard of each other. Conecta mods con mecánicas distintas."
+capabilities = ["registries"]
+authors = []
+license = "MIT"
+homepage = "https://github.com/Matelani12/puente"
+issues = "https://github.com/Matelani12/puente/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[native]
+game = "26.3"
+sunrise = "e8f7d1528fd3384287110e52b62f770e0bae0df6"

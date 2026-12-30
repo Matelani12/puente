@@ -1,0 +1,9 @@
+{
+  "convierte": "prueba_maquinas:presion",
+  "en": "prueba_magia:mana",
+  "da": [
+    10,
+    1
+  ],
+  "lotes_por_segundo": 5
+}

@@ -1,0 +1,13 @@
+{
+  "nota": "Un hechizo de fuego calienta el sitio.",
+  "al_ocurrir": "prueba_magia:hechizo",
+  "si": {
+    "elemento": "fuego"
+  },
+  "suma": {
+    "prueba_clima:temperatura": {
+      "campo": "coste",
+      "por": 0.5
+    }
+  }
+}

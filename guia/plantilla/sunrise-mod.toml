@@ -1,0 +1,11 @@
+id = "mi_mod"
+name = "Mi mod"
+version = "0.1.0"
+description = "Plantilla: un mod que se conecta con otros a través del puente."
+capabilities = ["registries"]
+authors = []
+side = "both"
+
+[native]
+game = "26.3"
+sunrise = "e8f7d1528fd3384287110e52b62f770e0bae0df6"

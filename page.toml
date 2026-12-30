@@ -1,0 +1,22 @@
+summary = "Lets mods with different mechanics work together, even mods that have never heard of each other."
+description = """
+**Puente** (Spanish for *bridge*) connects Starling mods without being written for any of them.
+
+- **Shared materials.** Finds ingots, ores, dusts and woods that other mods forgot to tag, and adds the common tags.
+- **Missing recipes.** If a machine already handles three metals the same way, it works out the recipe for the new one, and refuses when that would give free material.
+- **Different mechanics.** Mana, pressure, temperature, energy: mods describe what they have in a few common forms, and simple rules join them. The converter block trades one for another.
+- **Visible in JEI for Starling.** Every connection and value has its own page.
+- **You decide.** Everything can be switched off, and `/puente why <text>` tells why each thing was or was not connected.
+
+Mod makers: connecting takes tags and recipes alone, or one small function. No dependency on Puente is needed.
+
+In English and Spanish: each player reads it in their own language.
+"""
+
+[[screenshots]]
+path = "page/conversor.png"
+caption = "The converter turns one mod's pressure into another mod's mana"
+
+[[screenshots]]
+path = "page/jei.png"
+caption = "Each connection has a page in JEI"

@@ -1,0 +1,328 @@
+{
+"block": {
+"c:ores": [
+"#minecraft:ores",
+"#c:ores/coal",
+"#c:ores/copper",
+"#c:ores/diamond",
+"#c:ores/emerald",
+"#c:ores/gold",
+"#c:ores/iron",
+"#c:ores/lapis",
+"#c:ores/netherite_scrap",
+"#c:ores/redstone",
+"#c:ores/quartz"
+],
+"c:ores/coal": [
+"#minecraft:coal_ores"
+],
+"c:ores/copper": [
+"#minecraft:copper_ores"
+],
+"c:ores/diamond": [
+"#minecraft:diamond_ores"
+],
+"c:ores/emerald": [
+"#minecraft:emerald_ores"
+],
+"c:ores/gold": [
+"#minecraft:gold_ores"
+],
+"c:ores/iron": [
+"#minecraft:iron_ores"
+],
+"c:ores/lapis": [
+"#minecraft:lapis_ores"
+],
+"c:ores/netherite_scrap": [
+"minecraft:ancient_debris"
+],
+"c:ores/quartz": [
+"minecraft:nether_quartz_ore"
+],
+"c:ores/redstone": [
+"#minecraft:redstone_ores"
+],
+"c:storage_blocks": [
+"#c:storage_blocks/bone_meal",
+"#c:storage_blocks/coal",
+"#c:storage_blocks/copper",
+"#c:storage_blocks/diamond",
+"#c:storage_blocks/dried_kelp",
+"#c:storage_blocks/emerald",
+"#c:storage_blocks/gold",
+"#c:storage_blocks/iron",
+"#c:storage_blocks/lapis",
+"#c:storage_blocks/netherite",
+"#c:storage_blocks/raw_copper",
+"#c:storage_blocks/raw_gold",
+"#c:storage_blocks/raw_iron",
+"#c:storage_blocks/redstone",
+"#c:storage_blocks/resin",
+"#c:storage_blocks/slime",
+"#c:storage_blocks/wheat"
+],
+"c:storage_blocks/bone_meal": [
+"minecraft:bone_block"
+],
+"c:storage_blocks/coal": [
+"minecraft:coal_block"
+],
+"c:storage_blocks/copper": [
+"minecraft:copper_block"
+],
+"c:storage_blocks/diamond": [
+"minecraft:diamond_block"
+],
+"c:storage_blocks/dried_kelp": [
+"minecraft:dried_kelp_block"
+],
+"c:storage_blocks/emerald": [
+"minecraft:emerald_block"
+],
+"c:storage_blocks/gold": [
+"minecraft:gold_block"
+],
+"c:storage_blocks/iron": [
+"minecraft:iron_block"
+],
+"c:storage_blocks/lapis": [
+"minecraft:lapis_block"
+],
+"c:storage_blocks/netherite": [
+"minecraft:netherite_block"
+],
+"c:storage_blocks/raw_copper": [
+"minecraft:raw_copper_block"
+],
+"c:storage_blocks/raw_gold": [
+"minecraft:raw_gold_block"
+],
+"c:storage_blocks/raw_iron": [
+"minecraft:raw_iron_block"
+],
+"c:storage_blocks/redstone": [
+"minecraft:redstone_block"
+],
+"c:storage_blocks/resin": [
+"minecraft:resin_block"
+],
+"c:storage_blocks/slime": [
+"minecraft:slime_block"
+],
+"c:storage_blocks/wheat": [
+"minecraft:hay_block"
+]
+},
+"item": {
+"c:dusts": [
+"#c:dusts/glowstone",
+"#c:dusts/redstone"
+],
+"c:dusts/glowstone": [
+"minecraft:glowstone_dust"
+],
+"c:dusts/redstone": [
+"minecraft:redstone"
+],
+"c:gems": [
+"#c:gems/amethyst",
+"#c:gems/diamond",
+"#c:gems/emerald",
+"#c:gems/lapis",
+"#c:gems/prismarine",
+"#c:gems/quartz"
+],
+"c:gems/amethyst": [
+"minecraft:amethyst_shard"
+],
+"c:gems/diamond": [
+"minecraft:diamond"
+],
+"c:gems/emerald": [
+"minecraft:emerald"
+],
+"c:gems/lapis": [
+"minecraft:lapis_lazuli"
+],
+"c:gems/prismarine": [
+"minecraft:prismarine_crystals"
+],
+"c:gems/quartz": [
+"minecraft:quartz"
+],
+"c:ingots": [
+"#c:ingots/copper",
+"#c:ingots/gold",
+"#c:ingots/iron",
+"#c:ingots/netherite"
+],
+"c:ingots/copper": [
+"minecraft:copper_ingot"
+],
+"c:ingots/gold": [
+"minecraft:gold_ingot"
+],
+"c:ingots/iron": [
+"minecraft:iron_ingot"
+],
+"c:ingots/netherite": [
+"minecraft:netherite_ingot"
+],
+"c:nuggets": [
+"#c:nuggets/copper",
+"#c:nuggets/iron",
+"#c:nuggets/gold"
+],
+"c:nuggets/copper": [
+"minecraft:copper_nugget"
+],
+"c:nuggets/gold": [
+"minecraft:gold_nugget"
+],
+"c:nuggets/iron": [
+"minecraft:iron_nugget"
+],
+"c:ores": [
+"#minecraft:ores",
+"#c:ores/coal",
+"#c:ores/copper",
+"#c:ores/diamond",
+"#c:ores/emerald",
+"#c:ores/gold",
+"#c:ores/iron",
+"#c:ores/lapis",
+"#c:ores/netherite_scrap",
+"#c:ores/redstone",
+"#c:ores/quartz"
+],
+"c:ores/coal": [
+"#minecraft:coal_ores"
+],
+"c:ores/copper": [
+"#minecraft:copper_ores"
+],
+"c:ores/diamond": [
+"#minecraft:diamond_ores"
+],
+"c:ores/emerald": [
+"#minecraft:emerald_ores"
+],
+"c:ores/gold": [
+"#minecraft:gold_ores"
+],
+"c:ores/iron": [
+"#minecraft:iron_ores"
+],
+"c:ores/lapis": [
+"#minecraft:lapis_ores"
+],
+"c:ores/netherite_scrap": [
+"minecraft:ancient_debris"
+],
+"c:ores/quartz": [
+"minecraft:nether_quartz_ore"
+],
+"c:ores/redstone": [
+"#minecraft:redstone_ores"
+],
+"c:raw_materials": [
+"#c:raw_materials/copper",
+"#c:raw_materials/gold",
+"#c:raw_materials/iron"
+],
+"c:raw_materials/copper": [
+"minecraft:raw_copper"
+],
+"c:raw_materials/gold": [
+"minecraft:raw_gold"
+],
+"c:raw_materials/iron": [
+"minecraft:raw_iron"
+],
+"c:rods": [
+"#c:rods/wooden",
+"#c:rods/blaze",
+"#c:rods/breeze"
+],
+"c:rods/blaze": [
+"minecraft:blaze_rod"
+],
+"c:rods/breeze": [
+"minecraft:breeze_rod"
+],
+"c:rods/wooden": [
+"minecraft:stick"
+],
+"c:storage_blocks": [
+"#c:storage_blocks/bone_meal",
+"#c:storage_blocks/coal",
+"#c:storage_blocks/copper",
+"#c:storage_blocks/diamond",
+"#c:storage_blocks/dried_kelp",
+"#c:storage_blocks/emerald",
+"#c:storage_blocks/gold",
+"#c:storage_blocks/iron",
+"#c:storage_blocks/lapis",
+"#c:storage_blocks/netherite",
+"#c:storage_blocks/raw_copper",
+"#c:storage_blocks/raw_gold",
+"#c:storage_blocks/raw_iron",
+"#c:storage_blocks/redstone",
+"#c:storage_blocks/resin",
+"#c:storage_blocks/slime",
+"#c:storage_blocks/wheat"
+],
+"c:storage_blocks/bone_meal": [
+"minecraft:bone_block"
+],
+"c:storage_blocks/coal": [
+"minecraft:coal_block"
+],
+"c:storage_blocks/copper": [
+"minecraft:copper_block"
+],
+"c:storage_blocks/diamond": [
+"minecraft:diamond_block"
+],
+"c:storage_blocks/dried_kelp": [
+"minecraft:dried_kelp_block"
+],
+"c:storage_blocks/emerald": [
+"minecraft:emerald_block"
+],
+"c:storage_blocks/gold": [
+"minecraft:gold_block"
+],
+"c:storage_blocks/iron": [
+"minecraft:iron_block"
+],
+"c:storage_blocks/lapis": [
+"minecraft:lapis_block"
+],
+"c:storage_blocks/netherite": [
+"minecraft:netherite_block"
+],
+"c:storage_blocks/raw_copper": [
+"minecraft:raw_copper_block"
+],
+"c:storage_blocks/raw_gold": [
+"minecraft:raw_gold_block"
+],
+"c:storage_blocks/raw_iron": [
+"minecraft:raw_iron_block"
+],
+"c:storage_blocks/redstone": [
+"minecraft:redstone_block"
+],
+"c:storage_blocks/resin": [
+"minecraft:resin_block"
+],
+"c:storage_blocks/slime": [
+"minecraft:slime_block"
+],
+"c:storage_blocks/wheat": [
+"minecraft:hay_block"
+]
+}
+}

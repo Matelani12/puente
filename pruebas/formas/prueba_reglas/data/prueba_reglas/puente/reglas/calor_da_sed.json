@@ -1,0 +1,20 @@
+{
+  "cada_segundos": 1,
+  "entre": {
+    "prueba_clima:temperatura": [
+      60,
+      null
+    ]
+  },
+  "paga": {
+    "prueba_magia:aura": 1
+  },
+  "suma": {
+    "prueba_clima:sed": 2
+  },
+  "efectos": {
+    "minecraft:slowness": {
+      "segundos": 5
+    }
+  }
+}

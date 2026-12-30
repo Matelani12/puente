@@ -1,0 +1,27 @@
+{
+ "variants": {
+  "facing=down": {
+   "model": "puente:block/conversor",
+   "x": 90
+  },
+  "facing=up": {
+   "model": "puente:block/conversor",
+   "x": 270
+  },
+  "facing=north": {
+   "model": "puente:block/conversor"
+  },
+  "facing=south": {
+   "model": "puente:block/conversor",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "puente:block/conversor",
+   "y": 270
+  },
+  "facing=east": {
+   "model": "puente:block/conversor",
+   "y": 90
+  }
+ }
+}

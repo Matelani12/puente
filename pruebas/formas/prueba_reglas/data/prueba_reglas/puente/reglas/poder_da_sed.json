@@ -1,0 +1,11 @@
+{
+  "nota": "Cuanto más vale el objeto usado, más sed.",
+  "al_ocurrir": "prueba_magia:hechizo",
+  "suma": {
+    "prueba_clima:sed": {
+      "valor": "prueba_magia:poder",
+      "de": "objeto",
+      "por": 0.02
+    }
+  }
+}

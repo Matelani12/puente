@@ -1,0 +1,12 @@
+id = "prueba_reglas"
+name = "Prueba: reglas"
+version = "1.0.0"
+description = "Une las tres mecánicas inventadas solo con archivos de datos. CC0."
+license = "CC0-1.0"
+capabilities = ["registries"]
+authors = []
+side = "both"
+
+[native]
+game = "26.3"
+sunrise = "e8f7d1528fd3384287110e52b62f770e0bae0df6"

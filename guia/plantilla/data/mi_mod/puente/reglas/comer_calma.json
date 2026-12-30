@@ -1,0 +1,5 @@
+{
+  "nota": "Comer algo da 5 de calma. Cambia o borra esta regla.",
+  "al_ocurrir": "puente:consumir",
+  "suma": {"mi_mod:calma": 5}
+}

@@ -1,0 +1,14 @@
+{
+  "al_ocurrir": "prueba_maquinas:escape",
+  "si": {
+    "cuanto": {
+      "min": 100
+    }
+  },
+  "suma": {
+    "prueba_clima:temperatura": {
+      "campo": "cuanto",
+      "por": 0.1
+    }
+  }
+}

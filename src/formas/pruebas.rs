@@ -1,0 +1,246 @@
+use super::*;
+
+fn regla(v: Value) -> Regla {
+    leer_regla(&v).unwrap()
+}
+fn sin(_: &str, _: &str) -> Option<i64> {
+    None
+}
+
+#[test]
+fn formas() {
+    let c = leer_cantidad(RECURSO, &json!({"nombre": "Maná", "donde": "jugador", "servicio": "a:b"})).unwrap();
+    assert!(c.recurso && c.donde == Donde::Jugador);
+    assert_eq!(leer_cantidad(RECURSO, &json!({"nombre": "P", "servicio": "a:b"})).unwrap().donde, Donde::Lugar);
+    assert_eq!(leer_cantidad(ESTADO_LUGAR, &json!({"nombre": "T", "servicio": "a:b"})).unwrap().donde, Donde::Lugar);
+    for (f, v) in [
+        (VALOR_JUGADOR, json!({"nombre": "x", "servicio": "a:b", "donde": "lugar"})),
+        (ESTADO_LUGAR, json!({"nombre": "x", "servicio": "a:b", "donde": "jugador"})),
+        (RECURSO, json!({"nombre": "x"})),
+        (RECURSO, json!({"servicio": "a:b"})),
+        (SUCESO, json!({"nombre": "x", "servicio": "a:b"})),
+    ] {
+        assert!(leer_cantidad(f, &v).is_err(), "{f} {v}");
+    }
+}
+
+#[test]
+fn un_mod_no_puede_mentir_a_su_favor() {
+    assert_eq!(leer_sumado(&json!({"sumado": 3}), 5), Ok(3));
+    assert_eq!(leer_sumado(&json!({"sumado": 0}), -5), Ok(0));
+    assert_eq!(leer_sumado(&json!({"sumado": -5}), -5), Ok(-5));
+    for (n, pedido) in [(6, 5), (-1, 5), (1, -5), (-6, -5)] {
+        assert!(leer_sumado(&json!({"sumado": n}), pedido).is_err());
+    }
+    assert!(leer_sumado(&json!({}), 5).is_err());
+    assert_eq!(leer_respuesta(&json!({"cantidad": 4, "max": 9})), Ok(Some((4, Some(9)))));
+    assert_eq!(leer_respuesta(&json!({"cantidad": null})), Ok(None));
+    assert!(leer_respuesta(&json!({})).is_err() && leer_respuesta(&json!({"cantidad": 1.5})).is_err());
+}
+
+#[test]
+fn leer_reglas() {
+    let r = regla(json!({
+        "nota": "x", "al_ocurrir": "m:s", "si": {"elemento": ["fuego", "la*"], "fuerza": {"min": 2}}, "entre": {"c:t": [10, null]},
+        "paga": {"m:mana": 5}, "suma": {"c:t": {"campo": "fuerza", "por": 0.5}}, "efectos": {"minecraft:speed": {"segundos": 5}}
+    }));
+    let Regla::Reaccion(r) = &r else { panic!() };
+    let cumple = |v: Value| r.si.iter().all(|c| c.cumple(&v));
+    assert!(cumple(json!({"elemento": "lava", "fuerza": 2})));
+    assert!(cumple(json!({"elemento": "fuego", "fuerza": 9.5})));
+    assert!(!cumple(json!({"elemento": "fuegos", "fuerza": 9})));
+    assert!(!cumple(json!({"elemento": "fuego", "fuerza": 1})));
+    assert!(!cumple(json!({"elemento": "fuego"})));
+    for mal in [
+        json!({}),
+        json!({"al_ocurrir": "m:s"}),
+        json!({"al_ocurrir": "sin_dueno", "suma": {"a:b": 1}}),
+        json!({"al_ocurrir": "m:s", "cada_segundos": 1, "suma": {"a:b": 1}}),
+        json!({"al_ocurrir": "m:s", "sumar": {"a:b": 1}}),
+        json!({"al_ocurrir": "m:s", "suma": {"a:b": 0}}),
+        json!({"al_ocurrir": "m:s", "suma": {"a:b": 1.5}}),
+        json!({"al_ocurrir": "m:s", "suma": {"a:b": 2_000_000_000}}),
+        json!({"al_ocurrir": "m:s", "paga": {"a:b": -1}}),
+        json!({"al_ocurrir": "m:s", "entre": {"a:b": [null, null]}, "suma": {"a:b": 1}}),
+        json!({"cada_segundos": 0, "suma": {"a:b": 1}}),
+        json!({"convierte": "a:b", "en": "a:b", "da": [1, 1]}),
+        json!({"convierte": "a:b", "en": "a:c", "da": [0, 1]}),
+        json!({"convierte": "a:b", "en": "a:c", "da": [1]}),
+        json!([1]),
+    ] {
+        assert!(leer_regla(&mal).is_err(), "{mal}");
+    }
+}
+
+#[test]
+fn leer_archivos() {
+    let una = r#"{"al_ocurrir":"m:s","suma":{"a:b":1}}"#;
+    assert_eq!(leer_archivo(una).unwrap().0.len(), 1);
+    assert_eq!(leer_archivo(&format!("[{una},{una}]")).unwrap().0.len(), 2);
+    // Una regla mala no tira a las demás.
+    let (reglas, apagar) = leer_archivo(&format!(r#"{{"reglas":[{una},{{}}],"apagar":["x:y"]}}"#)).unwrap();
+    assert!(reglas[0].is_ok() && reglas[1].is_err() && apagar == ["x:y"]);
+    for mal in ["", "3", r#"{"reglas":3}"#, r#"{"reglas":[],"apaga":[]}"#, r#"{"apagar":[1]}"#] {
+        assert!(leer_archivo(mal).is_err(), "{mal}");
+    }
+}
+
+#[test]
+fn cuentas() {
+    let campo = |por: f64| Cuanto::Campo { campo: "n".into(), por };
+    let s = json!({"n": 7, "o": "m:x"});
+    assert_eq!(campo(0.5).calcular(&s, &sin, false), Some(3));
+    assert_eq!(campo(0.5).calcular(&s, &sin, true), Some(4));
+    assert_eq!(campo(-0.5).calcular(&s, &sin, false), Some(-3));
+    assert_eq!(campo(0.1).calcular(&json!({"n": 30}), &sin, false), Some(3));
+    assert_eq!(campo(0.1).calcular(&json!({"n": 30}), &sin, true), Some(3));
+    assert_eq!(campo(1e9).calcular(&json!({"n": 1e9}), &sin, false), Some(TOPE));
+    assert_eq!(campo(1.0).calcular(&json!({}), &sin, false), None);
+    let valor = Cuanto::Valor { valor: "v:v".into(), de: "o".into(), por: 2.0 };
+    assert_eq!(valor.calcular(&s, &|v, o| (v == "v:v" && o == "m:x").then_some(8), false), Some(16));
+    assert_eq!(valor.calcular(&s, &sin, false), None);
+}
+
+#[test]
+fn lotes_enteros() {
+    let Regla::Conversion(c) = regla(json!({"convierte": "a:p", "en": "b:m", "da": [10, 3]})) else { panic!() };
+    assert_eq!(c.lotes(99, 1000, 100), 9);
+    assert_eq!(c.lotes(1000, 8, 100), 2);
+    assert_eq!(c.lotes(1000, 1000, 5), 5);
+    assert_eq!(c.lotes(9, 1000, 5), 0);
+    assert_eq!(c.lotes(1000, 2, 5), 0);
+    assert_eq!(c.lotes(-50, 1000, 5), 0);
+    assert!(c.lotes(i64::MAX, i64::MAX, i64::MAX) * 10 <= TOPE);
+}
+
+#[test]
+fn vueltas_que_ganan() {
+    let c = |de: &str, a: &str, x: i64, y: i64| regla(json!({"convierte": de, "en": a, "da": [x, y]}));
+    let mut v = Vueltas::default();
+    v.admitir(&c("a:a", "b:b", 10, 1)).unwrap();
+    // Volver igual o perdiendo se admite; ganando, no.
+    v.admitir(&c("b:b", "a:a", 1, 10)).unwrap();
+    assert!(v.admitir(&c("b:b", "a:a", 1, 11)).is_err());
+    v.admitir(&c("b:b", "c:c", 1, 3)).unwrap();
+    assert!(v.admitir(&c("c:c", "a:a", 3, 11)).is_err());
+    v.admitir(&c("c:c", "a:a", 3, 10)).unwrap();
+    // Una regla de pagar y sumar también es un cambio.
+    let paga = |n: i64| regla(json!({"cada_segundos": 1, "paga": {"b:b": 1}, "suma": {"a:a": n}}));
+    assert!(v.admitir(&paga(11)).is_err());
+    v.admitir(&paga(10)).unwrap();
+    // Lo rechazado no se queda a medias.
+    let doble = regla(json!({"cada_segundos": 1, "paga": {"b:b": 1}, "suma": {"a:a": 11, "0:z": 1}}));
+    let antes = v.0.len();
+    assert!(v.admitir(&doble).is_err());
+    assert_eq!(v.0.len(), antes);
+}
+
+#[test]
+fn valores_por_recetas() {
+    let r = |entradas: &[(&[&str], i64)], salida: &str, cantidad: i64| Receta {
+        entradas: entradas.iter().map(|(o, n)| (o.iter().map(|x| x.to_string()).collect(), *n)).collect(),
+        salida: salida.into(),
+        cantidad,
+    };
+    let tabla: BTreeMap<String, i64> = [("m:lingote", 90), ("m:leche_bucket", 95), ("minecraft:bucket", 90), ("m:tronco", 40)].map(|(k, v)| (k.to_owned(), v)).into();
+    let v = completar_valores(&tabla, &[
+        r(&[(&["m:pepita"], 9)], "m:lingote", 1),
+        r(&[(&["m:lingote"], 1)], "m:pepita", 9),
+        r(&[(&["m:lingote"], 9)], "m:bloque", 1),
+        r(&[(&["m:tabla", "m:otra_tabla"], 2)], "m:palo", 4),
+        r(&[(&["m:tronco"], 1)], "m:tabla", 4),
+        r(&[(&["m:leche_bucket"], 3)], "m:tarta", 1),
+        r(&[(&["m:nadie"], 1)], "m:cosa", 1),
+        r(&[(&["m:palo"], 1)], "m:astilla", 10),
+        r(&[(&["m:lingote"], 1)], "m:caro", 1),
+        r(&[(&["m:tabla"], 1)], "m:caro", 1),
+    ], &BTreeSet::new());
+    let de = |k: &str| v.get(k).copied();
+    assert_eq!(de("m:lingote"), Some(90)); // lo del mod no se toca
+    assert_eq!(de("m:pepita"), Some(10));
+    assert_eq!(de("m:bloque"), Some(810));
+    assert_eq!(de("m:palo"), Some(5));
+    assert_eq!(de("m:tarta"), Some(15)); // devuelve los cubos
+    assert_eq!(de("m:cosa"), None);
+    assert_eq!(de("m:astilla"), None); // menos de 1 no se regala
+    assert_eq!(de("m:caro"), Some(10)); // el camino barato
+}
+
+#[test]
+fn escribir_desde_el_chat() {
+    let una = escribir_une("magia:hechizo clima:temperatura 2").unwrap();
+    let otra = escribir_convierte("maquinas:presion magia:mana 10 1").unwrap();
+    for mal in ["", "a b 1", "a:b c:d x", "a:b c:d 0", "a:b c:d 1 2"] {
+        assert!(escribir_une(mal).is_err(), "{mal}");
+    }
+    assert!(escribir_convierte("a:b c:d 1").is_err());
+    let t = anadir(None, una.clone()).unwrap();
+    assert!(anadir(Some(&t), una.clone()).is_err());
+    let t = anadir(Some(&t), otra).unwrap();
+    assert_eq!(leer_archivo(&t).unwrap().0.len(), 2);
+    let t = quitar(Some(&t), 1).unwrap();
+    assert!(matches!(leer_archivo(&t).unwrap().0[..], [Ok(Regla::Conversion(_))]));
+    assert!(quitar(Some(&t), 2).is_err() && quitar(Some(&t), 0).is_err());
+    // Un archivo roto no se pisa; uno con una sola regla se amplía sin perderla.
+    assert!(anadir(Some("{roto"), una.clone()).is_err());
+    let t = anadir(Some(r#"{"cada_segundos":1,"suma":{"a:b":1}}"#), una).unwrap();
+    assert_eq!(leer_archivo(&t).unwrap().0.len(), 2);
+}
+
+#[test]
+fn explicar() {
+    let t = regla(json!({"al_ocurrir": "m:s", "si": {"e": "f"}, "entre": {"c:t": [5, null]}, "paga": {"m:m": 3}, "suma": {"c:t": 2}})).explicar(false);
+    assert_eq!(t, "Al ocurrir m:s, si «e» es f y c:t es 5 o más: gasta 3 de m:m, c:t +2");
+}
+
+#[test]
+fn un_limite_que_no_es_numero_no_se_calla() {
+    for si in [json!({"n": {"min": 5, "max": "10"}}), json!({"n": {"min": null, "max": 3}})] {
+        assert!(leer_regla(&json!({"al_ocurrir": "a:b", "si": si, "suma": {"a:c": 1}})).is_err());
+    }
+}
+
+#[test]
+fn lo_que_se_ve_en_la_pantalla() {
+    let c = regla(json!({"convierte": "fluido:minecraft:lava", "en": "magia:mana", "da": [100, 3]}));
+    assert_eq!(c.cosas(), [vec![("fluido", "minecraft:lava", 100)], vec![]]);
+    let titulo = |_: &str, n: &str| if n == "magia:mana" { "Maná".to_owned() } else { n.to_owned() };
+    assert_eq!(c.explicar_con(false, &titulo), "El conversor cambia 100 de fluido:minecraft:lava por 3 de Maná");
+    assert_eq!(c.explicar_con(true, &titulo), "The converter turns 100 of fluido:minecraft:lava into 3 of Maná");
+    let e = regla(json!({"cada_segundos": 1, "entre": {"magia:mana": [5, null]}, "efectos": {"minecraft:speed": {"segundos": 3}}}));
+    let clase = |c: &str, n: &str| if c.is_empty() { titulo(c, n) } else { format!("{c}/{n}") };
+    assert_eq!(e.explicar_con(false, &clase), "Cada segundo, si Maná es 5 o más: da efecto/minecraft:speed 3 s");
+    assert_eq!(e.explicar_con(true, &clase), "Every second, if Maná is 5 or more: gives efecto/minecraft:speed 3 s");
+    let r = regla(json!({"al_ocurrir": "puente:consumir", "si": {"objeto": ["minecraft:apple", "minecraft:*"]},
+        "paga": {"objeto:minecraft:dirt": 2}, "suma": {"magia:mana": 1, "objeto:minecraft:stick": 4}}));
+    assert_eq!(r.cosas(), [vec![("item", "minecraft:apple", 1), ("item", "minecraft:dirt", 2)], vec![("item", "minecraft:stick", 4)]]);
+}
+
+#[test]
+fn menas_y_brutos_valen_lo_que_dan() {
+    let r = |entradas: &[(&[&str], i64)], salida: &str, cantidad: i64| Receta {
+        entradas: entradas.iter().map(|(o, n)| (o.iter().map(|x| x.to_string()).collect(), *n)).collect(),
+        salida: salida.into(),
+        cantidad,
+    };
+    let tabla: BTreeMap<String, i64> = [("m:lingote", 50), ("m:rara", 7)].map(|(k, v)| (k.to_owned(), v)).into();
+    let crudos: BTreeSet<String> = ["m:mena", "m:bruto", "m:rara", "m:sola"].map(str::to_owned).into();
+    let recetas = [
+        r(&[(&["m:mena", "m:bruto", "m:pico"], 1)], "m:lingote", 1),
+        r(&[(&["m:mena"], 1)], "m:pepita", 1),
+        r(&[(&["m:rara"], 1)], "m:lingote", 1),
+        r(&[(&["m:sola"], 1)], "m:nada", 1),
+        r(&[(&["m:lingote"], 1)], "m:pepita", 10),
+        r(&[(&["m:bruto"], 9)], "m:bloque_bruto", 1),
+        r(&[(&["m:bloque_bruto"], 1)], "m:bruto", 9),
+    ];
+    let v = completar_valores(&tabla, &recetas, &crudos);
+    let de = |k: &str| v.get(k).copied();
+    assert_eq!(de("m:mena"), Some(50)); // lo que más vale, no la pepita
+    assert_eq!(de("m:bruto"), Some(50));
+    assert_eq!(de("m:bloque_bruto"), Some(450));
+    assert_eq!(de("m:pepita"), Some(5)); // no se encarece ni abarata
+    assert_eq!(de("m:rara"), Some(7)); // lo que puso el mod, se respeta
+    assert_eq!(de("m:pico"), None); // no es crudo: no se adivina
+    assert_eq!(de("m:sola"), None);
+}

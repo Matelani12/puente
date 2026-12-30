@@ -1,0 +1,87 @@
+# Connect your mod through Puente
+
+For Starling mod makers. Your mod **does not depend on Puente**: without it, everything works as before.
+The exact formats are in [CONTRATO.md](../CONTRATO.md) (in Spanish). [Español](GUIA.md)
+
+## What do you need?
+
+| Your mod has… | Do this |
+|---|---|
+| metals, gems, dusts, woods | step 1, no code |
+| a machine with recipes | step 1, no code |
+| tanks or pipes | Starling's `FLUIDS` capability; Puente is not needed |
+| mana, heat, thirst, pressure… | steps 2 and 3 |
+
+## 1. Materials and recipes (no code)
+
+- **Plain names:** `tin_ingot`, `tin_nugget`, `tin_block`, `raw_tin`, `tin_ore`, `tin_dust`, `tin_plate`.
+- **Your own tags** if you can: your ingot in `c:ingots/tin`. What is already tagged is left alone.
+- **Recipes in files** (`data/<your_mod>/recipe/*.json`): Puente and JEI read them by themselves.
+- **Ask for tags in recipes** (`#c:ingots/tin`), not for one mod's item.
+- **Got a machine?** With matching recipes for three metals or more, Puente works out those of new metals.
+
+> If a recipe asks for a tag that no file declares, the game **does not start** (Starling 0.9.3).
+> Declare it, even empty: `data/c/tags/item/ingots/tin.json` with `{"values": []}`.
+
+## 2. A mechanic of your own (one function)
+
+[`plantilla/`](plantilla/) is a small, complete mod (its comments are in Spanish). For a new mod, copy it and change
+`mi_mod` to your id. For a mod you already have:
+
+1. In `sunrise-mod.toml`, add `"registries"` to `capabilities`. In `Cargo.toml`, `serde_json = "1"`.
+2. From `plantilla/src/lib.rs`, copy the type `Puerta`, the two constants and the functions `puente` and `puerta`.
+3. Copy into your `register` the two lines that register the door.
+4. Replace `calma` with your mechanic. It only has to **read** (`leer`) and **add** (`sumar`), and report what really changed.
+5. When something happens in your mod, tell the others as `avisar_de_un_susto` does.
+
+What the door answers, all of it JSON:
+
+| Operation | Answer |
+|---|---|
+| `anuncio` (required) | who you are and what you offer: `datos` (data), `servicios` (functions), `escucha` (notices) |
+| `datos` | your list for the `tipo` asked: `[{"id": "calma", "valor": {…}}]` |
+| `servicio`, `op: "leer"` | `{"cantidad": 40, "max": 100}`; `null` as the amount means there is none here |
+| `servicio`, `op: "sumar"` | `{"sumado": 5}`, what really changed. With `"simular": true`, change nothing |
+| `aviso` | ignored; `puente:listo` means every mod has been read |
+
+The common forms: `puente:recurso` (stored in a block or player), `puente:valor_jugador` (a player's amount),
+`puente:estado_lugar` (a place's amount), `puente:valor_objeto` (what items are worth) and `puente:suceso` (an event).
+
+The template keeps its amount in memory only, so it is lost on closing the game. Your mod should save its own.
+
+## 3. Join it to others (one rule)
+
+A file in `data/<your_mod>/puente/reglas/`. This one gives calm on eating:
+
+    {"al_ocurrir": "puente:consumir", "suma": {"mi_mod:calma": 5}}
+
+And this one makes the converter block trade 10 energy for 1 of your resource (`mi_mod:mana`, a `puente:recurso`):
+
+    {"convierte": "puente:energia", "en": "mi_mod:mana", "da": [10, 1]}
+
+Ready to use: `puente:energia` (energy), `puente:vida` (health), `puente:comida` (food), `puente:niveles` (levels),
+`fluido:<id>`, `objeto:<id>`; and the events `puente:matar` (kill), `puente:romper` (break), `puente:consumir` (eat or
+drink) and `puente:fabricar` (craft). A rule that names a missing mod waits, with no error. Players can add rules or
+switch them off.
+
+## 4. Check it in the game
+
+| Command | What it tells |
+|---|---|
+| `/puente` | your mod should be under “Yes”; under “No” it says why |
+| `/puente mechanics` | your amounts, events and values |
+| `/puente rules` | each rule: running, waiting or wrong, and why |
+| `/puente auto` | what it tagged and which recipes it worked out |
+| `/puente why tin` | the reason for each item |
+
+Players can also use `/puente link`, `/puente convert` and `/puente remove` to edit their own rules.
+
+The whole list is in `sunrise-mods/puente-conexiones.txt`. Try your mod **without** Puente too.
+
+## Common mistakes
+
+- **Ids without your mod in front.** Always `mi_mod:thing`, except the `id` of each piece of data (`calma`).
+- **Asking for data too soon.** Wait for the `puente:listo` notice.
+- **Calling Puente while holding a `Mutex`.** It can freeze the game; let go of it first.
+- **Using `unwrap` on what another mod sends.** Do not trust it.
+- **Changing what others use.** If the old form stops working, raise the first version number; if you only add, the second.
