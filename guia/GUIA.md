@@ -81,7 +81,31 @@ Toca el conversor con la mano. Verás cada cambio posible entre el bloque de det
   Vale para todos los conversores. Para dar un objeto nuevo, llévalo encima; para un líquido, lleva su cubo.
 - **Quitar** borra una conversión hecha por ti.
 
-## 6. Compruébalo en el juego
+## 6. La pantalla de las mecánicas del jugador
+
+Une lo que lleva cada jugador (maná, sed, vida, comida, niveles…). Se abre con `/puente jugador`, o en Opciones → Mods → Puente →
+Config → **Mecánicas del jugador**. Arriba sale cuánto tienes de cada cosa.
+
+- **Nueva** (con los trucos activados): elige **Cuándo** pasa (cada cierto tiempo, mientras te agachas o al ocurrir algo de cualquier mod),
+  qué **Te quita**, qué **Te da** (también efectos, como Velocidad) y, si quieres, **Solo si** tienes más o menos de algo. Abajo lees la regla entera.
+- **Sí / No** la enciende o apaga, y **Quitar** borra las tuyas. Vale para todos los jugadores.
+
+Tu mod no tiene que hacer nada: basta con que ofrezca su cantidad (`"donde": "jugador"`) o avise de su suceso.
+
+## 7. Botones táctiles para las teclas de los mods
+
+En un teléfono no hay teclado. En Opciones → Mods → Puente → Config → **Botones táctiles** sale cada tecla de tus mods:
+
+1. Deja en **Sí** las que quieras como botón y toca **Guardar**.
+2. En el menú de controles táctiles del juego elige la distribución **Puente**. Es una copia de la tuya con esos botones, y ahí mismo puedes moverlos.
+
+Para quitarlos, elige otra vez tu distribución: el puente nunca la cambia. Tras cambiar algo y guardar, vuelve a elegir **Puente**.
+Una tecla que comparten dos mods es un solo botón. Las que no tienen tecla, o piden dos a la vez, se arreglan antes en Controles.
+Un mod con más de 8 teclas empieza sin botones.
+
+Si haces un mod: registra tus teclas y ponles nombre en el archivo de idioma (`key.mi_mod.mi_tecla`, con el mismo nombre de la tecla al final). El puente las encuentra solo.
+
+## 8. Compruébalo en el juego
 
 | Orden | Qué dice |
 |---|---|

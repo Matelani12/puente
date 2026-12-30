@@ -337,3 +337,44 @@ fn adaptadores_del_jugador() {
     assert!(sin_adaptador(Some(&uno), "mio:x").is_err());
     assert_eq!(sin_adaptador(Some(&uno), "mio:agua_fria").unwrap(), "{}");
 }
+
+#[test]
+fn reglas_desde_la_pantalla_del_jugador() {
+    let dicha = |e: Value| leer_regla(&escribir_jugador(&e).unwrap()).unwrap().explicar(false);
+    let sed = json!({"cuando": "tiempo", "cada": 5, "gasta": ["m:mana", 5], "da": ["c:sed", 1], "si": ["c:sed", true, 10]});
+    assert_eq!(dicha(sed), "Cada 5 segundos, si c:sed es 10 o menos: gasta 5 de m:mana, c:sed +1");
+    let agachado = json!({"cuando": "agachado", "cada": 1, "gasta": ["puente:niveles", 1], "da": ["efecto:minecraft:speed", 10], "si": null});
+    assert_eq!(dicha(agachado.clone()), "Cada segundo, si estás agachado: gasta 1 de puente:niveles, da minecraft:speed 10 s");
+    assert_eq!(dicha(json!({"cuando": "m:hechizo", "cada": 1, "da": ["c:calor", 2]})), "Al ocurrir m:hechizo: c:calor +2");
+    let regla = leer_regla(&escribir_jugador(&agachado).unwrap()).unwrap();
+    let Regla::Reaccion(r) = &regla else { panic!() };
+    assert!(r.si[0].cumple(&json!({"agachado": "si"})) && !r.si[0].cumple(&json!({"agachado": "no"})));
+    for malo in [
+        json!({}),
+        json!({"cuando": "tiempo", "cada": 5}),
+        json!({"cuando": "tiempo", "cada": 0, "da": ["a:b", 1]}),
+        json!({"cuando": "tiempo", "cada": 5, "gasta": ["a:b", 1], "da": ["a:b", 5]}),
+        json!({"cuando": "tiempo", "cada": 5, "da": ["a:b", -1]}),
+        json!({"cuando": "tiempo", "cada": 5, "gasta": ["a:b", -1]}),
+        json!({"cuando": "raro", "cada": 5, "da": ["a:b", 1]}),
+        json!({"cuando": "tiempo", "cada": 5, "da": ["a:b", 1], "si": ["a:b", true, null]}),
+    ] {
+        assert!(escribir_jugador(&malo).is_err(), "{malo}");
+    }
+}
+
+#[test]
+fn encender_y_apagar_reglas() {
+    let apagadas = |t: &str| leer_archivo(t).unwrap().1;
+    let uno = encender(None, "m:clima#2", false, &[]).unwrap();
+    assert_eq!(apagadas(&uno), ["m:clima#2"]);
+    assert_eq!(apagadas(&encender(Some(&uno), "m:clima#2", false, &[]).unwrap()).len(), 1);
+    assert!(apagadas(&encender(Some(&uno), "m:clima#2", true, &[]).unwrap()).is_empty());
+    // Apagada por su archivo entero.
+    assert_eq!(apagadas(&encender(Some(r#"{"apagar": ["m:clima"]}"#), "m:clima#2", true, &["m:clima#1".into(), "m:clima#2".into()]).unwrap()), ["m:clima#1"]);
+    // Las reglas que ya había se quedan, también en un archivo que es solo una lista.
+    let lista = r#"[{"al_ocurrir": "a:b", "suma": {"c:d": 1}}]"#;
+    let t = encender(Some(lista), "puente-reglas.json#1", false, &[]).unwrap();
+    assert_eq!((leer_archivo(&t).unwrap().0.len(), apagadas(&t).len()), (1, 1));
+    assert!(encender(Some("{mal"), "a:b", false, &[]).is_err());
+}

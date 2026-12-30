@@ -60,7 +60,7 @@ struct Motivo {
     creada: Option<bool>,
 }
 
-fn permiso(host: &dyn ServerHost, jugador: PlayerRef) -> bool {
+pub fn permiso(host: &dyn ServerHost, jugador: PlayerRef) -> bool {
     // El mismo que pide `/puente convierte`.
     jugador.permission_level(host).is_some_and(|n| n >= 2)
 }
@@ -166,7 +166,7 @@ fn valores(t: &Todo) -> Arc<precio::Tabla> {
 }
 
 /// (id, título). Lo que tiene nombre en el juego va marcado: lo traduce la pantalla.
-fn cosa(t: &Todo, en: bool, id: &str) -> Value {
+pub(super) fn cosa(t: &Todo, en: bool, id: &str) -> Value {
     let del_juego = id.starts_with("fluido:") || id.starts_with("objeto:");
     json!([id, if del_juego { format!("⟦{id}⟧") } else { decir(en, &t.titulo(id)) }])
 }
@@ -232,7 +232,7 @@ fn atender(host: &mut dyn ServerHost, jugador: PlayerRef, v: &Value) {
     enviar(host, jugador, nivel, pos, Motivo { abre: false, creada }, &aviso);
 }
 
-fn con_permiso(host: &mut dyn ServerHost, jugador: PlayerRef, hace: impl FnOnce(&mut dyn ServerHost) -> Result<(), String>) -> Result<(), String> {
+pub fn con_permiso(host: &mut dyn ServerHost, jugador: PlayerRef, hace: impl FnOnce(&mut dyn ServerHost) -> Result<(), String>) -> Result<(), String> {
     if permiso(host, jugador) { hace(host) } else { Err("Para eso hace falta tener los trucos activados".to_owned()) }
 }
 
@@ -257,7 +257,11 @@ fn mia(t: &Todo, n: usize) -> Option<&super::Puesta> {
 fn crear(host: &mut dyn ServerHost, v: &Value) -> Result<(), String> {
     let texto = |c: &str| v[c].as_str().unwrap_or_default().to_owned();
     let (gasta, da) = (v["da"][0].as_i64().unwrap_or(0), v["da"][1].as_i64().unwrap_or(0));
-    let regla = puro::escribir_convierte(&format!("{} {} {gasta} {da}", texto("de"), texto("a")))?;
+    crear_regla(host, puro::escribir_convierte(&format!("{} {} {gasta} {da}", texto("de"), texto("a")))?)
+}
+
+/// Añade una regla al archivo del usuario, si cabe con las demás y sirve.
+pub fn crear_regla(host: &mut dyn ServerHost, regla: Value) -> Result<(), String> {
     let nueva = puro::leer_regla(&regla)?;
     puro::cabe_con(todo(host)?.reglas.iter().filter_map(super::Puesta::en_marcha), &nueva).map_err(en_corto)?;
     let mut n = 0;
@@ -279,7 +283,7 @@ fn crear(host: &mut dyn ServerHost, v: &Value) -> Result<(), String> {
 }
 
 /// La pantalla solo tiene una línea para decirlo.
-fn en_corto(e: String) -> String {
+pub fn en_corto(e: String) -> String {
     if e.starts_with(puro::VUELTA) { "No se puede: ir y volver daría cosas gratis".to_owned() } else { e }
 }
 

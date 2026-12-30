@@ -4,6 +4,7 @@
 mod adaptador;
 pub mod conversor;
 pub mod juego;
+pub mod jugador;
 pub mod mirar;
 pub mod panel;
 pub mod precio;
@@ -60,6 +61,8 @@ struct Todo {
     sucesos: BTreeMap<String, String>,
     valores: BTreeMap<String, (String, BTreeMap<String, i64>)>,
     reglas: Vec<Puesta>,
+    /// Las que el usuario apagó, para poder encenderlas.
+    apagadas: Vec<Puesta>,
     fallos: Vec<String>,
 }
 
@@ -241,6 +244,8 @@ impl Todo {
                     return;
                 }
                 if apagadas.contains(&nombre) || apagadas.contains(&archivo) {
+                    let faltan = regla.as_ref().map_or_else(|_| Vec::new(), |r| self.faltan(r));
+                    self.apagadas.push(Puesta { nombre, mia: mia.then_some(i + 1), regla, faltan });
                     continue;
                 }
                 let regla = regla.and_then(|r| self.revisar(&r).and_then(|()| vueltas.admitir(&r)).map(|()| r));
@@ -516,7 +521,8 @@ pub fn pulso(host: &mut dyn ServerHost) {
             continue;
         }
         let sitio = Sitio { lugar: juego::donde_esta(host, jugador), jugador: Some(jugador), lado: None };
-        hacer(host, &t, &toca, &json!({}), &sitio);
+        let agachado = jugador.entity().is_shift_key_down(host) == Some(true);
+        hacer(host, &t, &toca, &json!({puro::AGACHADO: if agachado { "si" } else { "no" }}), &sitio);
     }
 }
 
@@ -597,13 +603,10 @@ pub fn resumen(host: &mut dyn ServerHost) -> Vec<String> {
     ]
 }
 
-/// Lo que JEI enseña de las conexiones: las reglas en marcha y cuánto vale cada objeto.
-pub fn para_pantalla(host: &mut dyn ServerHost, en: bool) -> Result<String, String> {
-    /// Más no caben cómodamente en la pantalla ni en la red.
-    const OBJETOS: usize = 5000;
-    let t = todo(host)?;
+/// Cómo se llama cada cosa de una regla, para enseñarla.
+fn nombrar(t: &Todo, en: bool) -> impl Fn(&str, &str) -> String + '_ {
     // Lo que tiene nombre en el juego va marcado: lo traduce la pantalla, que sabe su idioma.
-    let titulo = |clase: &str, n: &str| match n.split_once(':') {
+    move |clase: &str, n: &str| match n.split_once(':') {
         Some(("fluido" | "objeto", _)) if clase.is_empty() => format!("⟦{n}⟧"),
         _ if clase.is_empty() => {
             let otro = t.sucesos.get(n).or_else(|| t.valores.get(n).map(|(titulo, _)| titulo));
@@ -611,7 +614,15 @@ pub fn para_pantalla(host: &mut dyn ServerHost, en: bool) -> Result<String, Stri
         }
         _ if matches!(clase, "efecto" | "objeto" | "bloque" | "criatura") && !n.contains('*') => format!("⟦{clase}:{n}⟧"),
         _ => n.to_owned(),
-    };
+    }
+}
+
+/// Lo que JEI enseña de las conexiones: las reglas en marcha y cuánto vale cada objeto.
+pub fn para_pantalla(host: &mut dyn ServerHost, en: bool) -> Result<String, String> {
+    /// Más no caben cómodamente en la pantalla ni en la red.
+    const OBJETOS: usize = 5000;
+    let t = todo(host)?;
+    let titulo = nombrar(&t, en);
     let reglas: Vec<Value> = t
         .reglas
         .iter()

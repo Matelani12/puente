@@ -1,12 +1,16 @@
 //! Opciones → Mods → Puente: los mods puestos, con quién se une cada uno y un interruptor.
 //! Escribe el mismo archivo de excepciones que se puede editar a mano.
 pub mod conversor;
+pub mod jugador;
 pub mod puro;
+mod tactil;
+pub mod tactil_puro;
+mod teclas;
 
 use crate::{auto, formas, nucleo};
 use crate::nucleo::puro::Excepciones;
-use mod_api::client::widgets::{Button, ScreenWidget};
-use mod_api::{ClientHost, DrawContext, Registrar, ScreenInitPostEvent, ScreenRenderPostEvent, ServerHost, SoundPlay, Text};
+use mod_api::client::widgets::ScreenWidget;
+use mod_api::{ClientHost, DrawContext, Registrar, ScreenInitPostEvent, ServerHost, SoundPlay};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -183,15 +187,137 @@ pub fn parar() {
     CAMBIOS.store(false, Ordering::Relaxed);
 }
 
-impl ScreenWidget for Lista {
+/// Los botones de debajo de la lista.
+#[derive(Clone, Debug, PartialEq)]
+enum Abajo {
+    Jugador,
+    Teclas,
+    Listo,
+}
+
+/// Se llegó a la del jugador desde la lista: al terminar se vuelve a ella.
+static DESDE_LISTA: AtomicBool = AtomicBool::new(false);
+
+/// Qué se está viendo: el dedo es de la que había al ponerlo.
+#[derive(Clone, Copy, PartialEq)]
+enum Vista {
+    Lista,
+    Jugador,
+    Teclas,
+}
+
+fn vista() -> Vista {
+    // La del jugador puede llegar del servidor con cualquier otra delante.
+    if jugador::es_esta() { Vista::Jugador } else if teclas::es_esta() { Vista::Teclas } else { Vista::Lista }
+}
+
+/// La pantalla del menú: la lista de mods o, sin salir, las mecánicas del jugador. El juego no abre
+/// una pantalla del puente encima de otra, así que cambia ella misma.
+struct Raiz {
+    zona: [f32; 4],
+    lista: Lista,
+    abajo: tactil::Tactil<Abajo>,
+    dedo_en: Vista,
+}
+
+impl ScreenWidget for Raiz {
     fn bounds(&self) -> [f32; 4] {
         self.zona
     }
 
     fn render(&mut self, host: &dyn ClientHost, draw: &mut dyn DrawContext, mouse: [f32; 2], _: bool, _: bool, _: f32) {
+        let [ancho, alto] = draw.size();
+        draw.fill([0.0, 0.0, ancho, alto], 0xB010_1018);
+        self.abajo.limpiar();
+        match vista() {
+            Vista::Jugador => return jugador::con_panel(self.zona, |p| p.pintar(host, draw, mouse)),
+            Vista::Teclas => return teclas::con_panel(host, self.zona, |p| p.pintar(host, draw, mouse)),
+            Vista::Lista => {}
+        }
+        DESDE_LISTA.store(true, Ordering::Relaxed);
+        let ayuda = if de_otro(host) { "puente.menu.de_otro" } else { "puente.menu.ayuda" };
+        tactil::cabecera(draw, &tr(host, "puente.menu.titulo"), &tr(host, ayuda), tactil::GRIS);
+        self.lista.pintar(host, draw, mouse);
         let [x, y, w, h] = self.zona;
-        let [todo_w, todo_h] = draw.size();
-        draw.fill([0.0, 0.0, todo_w, todo_h], 0xB010_1018);
+        let mut botones = vec![("puente.jugador.titulo", tactil::VERDE, Abajo::Jugador), ("puente.teclas.titulo", tactil::VERDE, Abajo::Teclas), ("gui.done", tactil::PIEDRA, Abajo::Listo)];
+        // Las mecánicas se leen del mundo: sin mundo no hay nada que enseñar.
+        botones.retain(|(.., que)| *que != Abajo::Jugador || host.local_player().is_some());
+        // Cada uno, lo que pide su texto y una parte igual de lo que sobra.
+        let textos: Vec<(String, f32)> = botones.iter().map(|(t, ..)| tr(host, t)).map(|t| (t.clone(), draw.text_width(&t))).collect();
+        let sobra = (w - 6.0 * (textos.len() - 1) as f32 - textos.iter().map(|(_, a)| a).sum::<f32>()) / textos.len() as f32;
+        let mut bx = x;
+        for ((_, color, que), (texto, ancho)) in botones.into_iter().zip(&textos) {
+            self.abajo.boton(draw, [bx, y + h - 20.0, ancho + sobra, 20.0], texto, color, mouse, que);
+            bx += ancho + sobra + 6.0;
+        }
+    }
+
+    fn mouse_clicked(&mut self, host: &mut dyn ClientHost, mouse: [f32; 2], button: i32, _: u32, _: bool) -> bool {
+        self.dedo_en = vista();
+        match self.dedo_en {
+            Vista::Jugador => return jugador::con_panel(self.zona, |p| p.pulsar(mouse, button)),
+            Vista::Teclas => return teclas::con_panel(host, self.zona, |p| p.pulsar(mouse, button)),
+            Vista::Lista => {}
+        }
+        self.abajo.pulsar(mouse, button);
+        self.lista.pulsar(mouse, button);
+        button == 0
+    }
+
+    fn mouse_dragged(&mut self, host: &mut dyn ClientHost, _: [f32; 2], _: i32, delta: [f32; 2], _: u32) -> bool {
+        match self.dedo_en {
+            Vista::Jugador => return jugador::con_panel(self.zona, |p| p.arrastrar(delta)),
+            Vista::Teclas => return teclas::con_panel(host, self.zona, |p| p.arrastrar(delta)),
+            Vista::Lista => {}
+        }
+        self.abajo.arrastrar(delta);
+        self.lista.arrastrar(delta)
+    }
+
+    fn mouse_released(&mut self, host: &mut dyn ClientHost, _: [f32; 2], _: i32, _: u32) -> bool {
+        if self.dedo_en == Vista::Teclas {
+            let (mio, vuelve) = teclas::soltar(host);
+            if vuelve {
+                teclas::cerrar();
+            }
+            return mio;
+        }
+        if self.dedo_en == Vista::Jugador {
+            let (mio, cierra) = jugador::con_panel(self.zona, |p| p.soltar(host));
+            if cierra {
+                jugador::cerrar();
+                if !DESDE_LISTA.load(Ordering::Relaxed) {
+                    host.mod_screen_close(YO);
+                }
+            }
+            return mio;
+        }
+        // Si la pantalla del jugador llegó con el dedo puesto, ese toque ya no es de la lista.
+        let fue_lista = vista() == Vista::Lista && self.lista.soltar(host);
+        let (mio, que) = self.abajo.soltar(host);
+        match que {
+            Some(Abajo::Teclas) => teclas::abrir(),
+            Some(Abajo::Listo) => host.mod_screen_close(YO),
+            Some(Abajo::Jugador) if !jugador::pedir_abrir(host) => self.lista.aviso = Some(tr(host, "puente.jugador.sin_puente")),
+            _ => {}
+        }
+        mio || fue_lista
+    }
+
+    fn mouse_scrolled(&mut self, host: &mut dyn ClientHost, mouse: [f32; 2], scroll: [f64; 2], _: u32) -> bool {
+        match vista() {
+            Vista::Jugador => return jugador::con_panel(self.zona, |p| p.rueda(mouse, scroll[1])),
+            Vista::Teclas => return teclas::con_panel(host, self.zona, |p| p.rueda(mouse, scroll[1])),
+            Vista::Lista => {}
+        }
+        self.lista.mover(-scroll[1] as f32 * FILA);
+        true
+    }
+}
+
+impl Lista {
+    fn pintar(&mut self, host: &dyn ClientHost, draw: &mut dyn DrawContext, mouse: [f32; 2]) {
+        let [x, y, w, h] = self.zona;
         draw.fill([x, y, w, h], 0x9000_0000);
         let (si, no) = (tr(host, "puente.menu.si"), tr(host, "puente.menu.no"));
         let este = &*self;
@@ -231,12 +357,12 @@ impl ScreenWidget for Lista {
         }
     }
 
-    fn mouse_clicked(&mut self, _: &mut dyn ClientHost, mouse: [f32; 2], button: i32, _: u32, _: bool) -> bool {
-        self.dedo = (button == 0).then_some((mouse, 0.0));
-        button == 0
+    /// Solo lo que empieza dentro: debajo están los botones.
+    fn pulsar(&mut self, mouse: [f32; 2], button: i32) {
+        self.dedo = (button == 0 && tactil::dentro(self.zona, mouse)).then_some((mouse, 0.0));
     }
 
-    fn mouse_dragged(&mut self, _: &mut dyn ClientHost, _: [f32; 2], _: i32, delta: [f32; 2], _: u32) -> bool {
+    fn arrastrar(&mut self, delta: [f32; 2]) -> bool {
         let Some((_, movido)) = &mut self.dedo else { return false };
         *movido += delta[0].abs() + delta[1].abs();
         if *movido > TOQUE {
@@ -245,16 +371,11 @@ impl ScreenWidget for Lista {
         true
     }
 
-    fn mouse_released(&mut self, host: &mut dyn ClientHost, _: [f32; 2], _: i32, _: u32) -> bool {
+    fn soltar(&mut self, host: &mut dyn ClientHost) -> bool {
         let Some((donde, movido)) = self.dedo.take() else { return false };
         if movido <= TOQUE {
             self.tocar(host, donde[1]);
         }
-        true
-    }
-
-    fn mouse_scrolled(&mut self, _: &mut dyn ClientHost, _: [f32; 2], scroll: [f64; 2], _: u32) -> bool {
-        self.mover(-scroll[1] as f32 * FILA);
         true
     }
 }
@@ -275,27 +396,18 @@ pub fn montar(host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {
         return;
     }
     let zona = [x, ARRIBA, ancho, (h - ARRIBA - ABAJO).max(FILA)];
-    event.widgets.add_widget(Box::new(Lista { zona, filas: filas(host, &[]), baja: 0.0, dedo: None, fija: de_otro(host), aviso: None }));
-    let listo = Button::new([(w / 2.0 - 75.0).floor(), h - 25.0, 150.0, 20.0], Text::translate("gui.done", vec![]), |_, host| host.mod_screen_close(YO));
-    event.widgets.add_button(listo);
-}
-
-pub fn pintar(host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
-    if !es_mia(host) || conversor::es_esta() {
-        return;
-    }
-    let ancho = event.draw.size()[0];
-    let ayuda = if de_otro(host) { "puente.menu.de_otro" } else { "puente.menu.ayuda" };
-    for (clave, y, color) in [("puente.menu.titulo", 7.0, 0xFFFF_FFFF), (ayuda, 20.0, 0xFFA0_A0B8)] {
-        let t = puro::que_quepa(&tr(host, clave), ancho - 8.0, |t| event.draw.text_width(t));
-        event.draw.text(&t, [(ancho - event.draw.text_width(&t)) / 2.0, y], color, true);
-    }
+    let lista = Lista { zona, filas: filas(host, &[]), baja: 0.0, dedo: None, fija: de_otro(host), aviso: None };
+    let zona = [x, 31.0, ancho, h - 36.0];
+    event.widgets.add_widget(Box::new(Raiz { zona, lista, abajo: Default::default(), dedo_en: Vista::Lista }));
 }
 
 /// Al cerrarse, también con Escape o atrás.
 pub fn cerrar(host: &dyn ClientHost, de_puente: bool) {
     if de_puente {
         conversor::cerrar();
+        jugador::cerrar();
+        teclas::cerrar();
+        DESDE_LISTA.store(false, Ordering::Relaxed);
     }
     if de_puente && CAMBIOS_AQUI.swap(false, Ordering::Relaxed) && host.local_player().is_some() && nucleo::listo() {
         CAMBIOS.store(true, Ordering::Relaxed);

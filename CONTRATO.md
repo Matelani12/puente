@@ -303,6 +303,7 @@ En `data/<mod>/puente/reglas/*.json` (de un mod o datapack) o en `sunrise-mods/p
 - `si` compara campos: texto, lista, `"twilightforest:*"` o `{"min": 1, "max": 5}`. `entre` mira cantidades.
 - `paga` es todo o nada, y no cobra si lo que da ya está lleno. También hay `efectos`: {id: {`segundos`, `nivel`}}.
 - Una cantidad es un entero, `{"campo": "poder", "por": 0.5}` o `{"valor": "magia:valor", "de": "objeto", "por": 1}`.
+- Con `cada_segundos`, `"si": {"agachado": "si"}` (o `"no"`) mira si el jugador está agachado (0.14.0).
 - `convierte` lo hace el bloque **conversor**, entre lo que tiene detrás y lo que tiene delante, una vez por segundo
   (`lotes_por_segundo`, 20 si no se dice).
 - Si falta un mod, la regla espera. Si está mal escrita, `/puente reglas` dice por qué.
@@ -321,7 +322,7 @@ que declarar nada: sale de los `nombre` de las formas. Se pone al día al entrar
 inglés; la consola, según el sistema. Los nombres que ponen los mods, los ids, los motivos que recibe otro mod por la puerta y
 el registro del juego no se traducen. Órdenes en inglés: `why`, `mechanics`, `rules`, `link`, `convert`, `remove`.
 
-Órdenes: `/puente mecanicas`, `/puente reglas`; con permisos, `/puente une <suceso> <cosa> <cantidad>`,
+Órdenes: `/puente jugador` (pantalla para unir lo del jugador, 0.14.0), `/puente mecanicas`, `/puente reglas`; con permisos, `/puente une <suceso> <cosa> <cantidad>`,
 `/puente convierte <de> <a> <gasta> <da>` y `/puente quita <n>`. Se apagan todas con
 `{"tipos": ["puente:regla"]}` en las excepciones. Ejemplos completos: `pruebas/formas/`.
 

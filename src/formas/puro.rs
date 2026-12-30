@@ -471,6 +471,9 @@ fn efectos(v: Option<&Value>) -> Result<Vec<Efecto>, String> {
         .collect()
 }
 
+/// En las reglas de cada tantos segundos: «si» o «no».
+pub const AGACHADO: &str = "agachado";
+
 /// Una regla escrita en un archivo.
 pub fn leer_regla(v: &Value) -> Result<Regla, String> {
     let o = objeto(v, "la regla")?;
@@ -597,6 +600,9 @@ impl Condicion {
             _ => String::new(),
         };
         match self {
+            Condicion::Texto { campo, patrones } if campo == AGACHADO && patrones.as_slice() == ["si"] => {
+                segun!(en, "estás agachado", "you are sneaking")
+            }
             Condicion::Texto { campo, patrones } => {
                 let cuales = patrones.iter().map(|p| nombre(campo, p)).collect::<Vec<_>>().join(if en { " or " } else { " o " });
                 segun!(en, "«{campo}» es {cuales}", "«{campo}» is {cuales}")
@@ -945,8 +951,73 @@ fn quitar_regla(archivo: Option<&str>, n: usize) -> Result<String, String> {
     })
 }
 
+/// El archivo del usuario con esa regla (por su nombre) encendida o apagada. `hermanas`: las demás de
+/// su mismo archivo, que siguen apagadas si lo estaban por él.
+pub fn encender(archivo: Option<&str>, regla: &str, si: bool, hermanas: &[String]) -> Result<String, String> {
+    let mut v = abrir(archivo)?;
+    let apagar = v.as_object_mut().ok_or("no es un objeto JSON")?.entry("apagar").or_insert_with(|| json!([]));
+    let apagar = apagar.as_array_mut().ok_or("«apagar» no es una lista")?;
+    // Puede estar apagada por su nombre o por el de su archivo entero.
+    let archivo = regla.split_once('#').map_or(regla, |(a, _)| a);
+    let todas = apagar.iter().any(|x| x == archivo);
+    apagar.retain(|x| x != regla && !(si && x == archivo));
+    if si && todas && archivo != regla {
+        for h in hermanas.iter().filter(|h| *h != regla) {
+            if !apagar.iter().any(|x| x == h.as_str()) {
+                apagar.push(json!(h));
+            }
+        }
+    }
+    if !si {
+        apagar.push(json!(regla));
+    }
+    serde_json::to_string_pretty(&v).map_err(|e| e.to_string())
+}
+
+/// Lo elegido en la pantalla del jugador, hecho regla:
+/// `{"cuando": "tiempo" | "agachado" | suceso, "cada": n, "gasta": [cosa, n], "da": [cosa, n], "si": [cosa, menos, n]}`.
+/// En «da», `efecto:<id>` es un efecto y su número, los segundos.
+pub fn escribir_jugador(e: &Value) -> Result<Value, String> {
+    let mut v = json!({});
+    match e["cuando"].as_str().unwrap_or("tiempo") {
+        "tiempo" => v["cada_segundos"] = e["cada"].clone(),
+        AGACHADO => {
+            v["cada_segundos"] = e["cada"].clone();
+            v["si"] = json!({AGACHADO: "si"});
+        }
+        suceso => v["al_ocurrir"] = json!(suceso),
+    }
+    let (gasta, da) = (e["gasta"][0].as_str(), e["da"][0].as_str());
+    if gasta.is_some() && gasta == da {
+        return Err("no se cambia algo por lo mismo".to_owned());
+    }
+    // Ni quitar en «da» ni dar en «gasta».
+    let cuanto = |lado: &str| entero(&e[lado][1], "la cantidad", 1, TOPE);
+    if let Some(q) = gasta {
+        v["paga"] = json!({q: cuanto("gasta")?});
+    }
+    if let Some(q) = da {
+        match q.strip_prefix("efecto:") {
+            Some(efecto) => v["efectos"] = json!({efecto: {"segundos": cuanto("da")?}}),
+            None => v["suma"] = json!({q: cuanto("da")?}),
+        }
+    }
+    if let Some(q) = e["si"][0].as_str() {
+        let n = &e["si"][2];
+        v["entre"] = json!({q: if e["si"][1] == true { json!([null, n]) } else { json!([n, null]) }});
+    }
+    leer_regla(&v).map(|_| v)
+}
+
 fn editar(archivo: Option<&str>, cambio: impl FnOnce(&mut Vec<Value>) -> Result<(), String>) -> Result<String, String> {
-    let mut v = match archivo {
+    let mut v = abrir(archivo)?;
+    cambio(v["reglas"].as_array_mut().ok_or("«reglas» no es una lista")?)?;
+    serde_json::to_string_pretty(&v).map_err(|e| e.to_string())
+}
+
+/// El archivo del usuario, siempre como `{"reglas": […]}`.
+fn abrir(archivo: Option<&str>) -> Result<Value, String> {
+    Ok(match archivo {
         None => json!({"reglas": []}),
         Some(t) => {
             leer_archivo(t).map_err(|e| format!("tu archivo de reglas está mal ({e}); no lo toco"))?;
@@ -959,9 +1030,7 @@ fn editar(archivo: Option<&str>, cambio: impl FnOnce(&mut Vec<Value>) -> Result<
                 una => json!({"reglas": [una]}),
             }
         }
-    };
-    cambio(v["reglas"].as_array_mut().ok_or("«reglas» no es una lista")?)?;
-    serde_json::to_string_pretty(&v).map_err(|e| e.to_string())
+    })
 }
 
 #[cfg(test)]

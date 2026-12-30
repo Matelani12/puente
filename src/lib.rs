@@ -8,7 +8,7 @@ mod material;
 mod menu;
 mod nucleo;
 
-use mod_api::{AddServerReloadListenersEvent, ClientHost, Command, CommandArgumentValue, CommandInvocation, CommandSource, DataPackFilesEvent, Hooks, HostRegistries, HostSide, ItemCraftedEvent, LivingDeathPostEvent, LivingEntityUseItemFinishEvent, PlayerDestroyedBlockEvent, PlayerRef, Registrar, RegisterCommandsEvent, RegistrationContext, RegistryKey, RegistryOptions, ReloadContext, ScreenClosingEvent, ScreenInitPostEvent, ScreenRenderPostEvent, ServerHost, ServerStartedEvent, ServerStoppedEvent, ServerTickEvent, ServerTickPhase, TagsUpdateCause, TagsUpdatedEvent, Text};
+use mod_api::{AddServerReloadListenersEvent, ClientHost, Command, CommandArgumentValue, CommandInvocation, CommandSource, DataPackFilesEvent, Hooks, HostRegistries, HostSide, ItemCraftedEvent, LivingDeathPostEvent, LivingEntityUseItemFinishEvent, PlayerDestroyedBlockEvent, PlayerRef, Registrar, RegisterCommandsEvent, RegistrationContext, RegistryKey, RegistryOptions, ReloadContext, ScreenClosingEvent, ScreenInitPostEvent, ServerHost, ServerStartedEvent, ServerStoppedEvent, ServerTickEvent, ServerTickPhase, TagsUpdateCause, TagsUpdatedEvent, Text};
 use nucleo::Puerta;
 use std::sync::Arc;
 
@@ -76,6 +76,7 @@ impl Hooks for Puente {
         jei::conexiones::registrar(r);
         formas::conversor::registrar(r);
         formas::panel::registrar(r);
+        formas::jugador::registrar(r);
         menu::registrar(r);
     }
 
@@ -118,14 +119,11 @@ impl Hooks for Puente {
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut mod_api::ClientTickPostEvent) {
         menu::conversor::turno(host);
+        menu::jugador::turno(host);
     }
 
     fn screen_init_post(&self, host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {
         menu::montar(host, event);
-    }
-
-    fn screen_render_post(&self, host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
-        menu::pintar(host, event);
     }
 
     fn screen_closing(&self, host: &dyn ClientHost, event: &mut ScreenClosingEvent<'_>) {
@@ -200,6 +198,19 @@ impl Hooks for Puente {
         for uso in ["puente mecanicas", "puente mechanics"] {
             event.commands.push(Command::new(uso).executes(|host: &mut dyn ServerHost, source: &CommandSource, _| {
                 let lineas = formas::mecanicas(host);
+                decir(host, source, lineas);
+                Ok(1)
+            }));
+        }
+        for uso in ["puente jugador", "puente player"] {
+            event.commands.push(Command::new(uso).executes(|host: &mut dyn ServerHost, source: &CommandSource, _| {
+                // Sin la pantalla (un puente más viejo), se cuenta en el chat.
+                if let CommandSource::Player { player, .. } = source
+                    && formas::jugador::abrir(host, *player)
+                {
+                    return Ok(1);
+                }
+                let lineas = formas::reglas(host, idioma_de(source));
                 decir(host, source, lineas);
                 Ok(1)
             }));

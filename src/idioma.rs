@@ -49,6 +49,11 @@ const FRASES: &[(&str, &str)] = &[
     // La pantalla del conversor
     ("Hecho: vale para todos los conversores", "Done: it works in every converter"),
     ("Quitada", "Removed"),
+    // La pantalla del jugador
+    ("Hecho: vale para todos los jugadores", "Done: it works for every player"),
+    ("Esa regla la puso un mod: apágala", "A mod added that rule: turn it off instead"),
+    ("Como espectador solo puedes mirar", "As a spectator you can only look"),
+    ("no se cambia algo por lo mismo", "nothing is swapped for itself"),
     ("ya hay una conversión de eso en eso", "there is already a conversion between those"),
     ("No se puede: ir y volver daría cosas gratis", "Not possible: going there and back would give free things"),
     ("Esa regla ya no está", "That rule is gone"),

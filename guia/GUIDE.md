@@ -95,7 +95,31 @@ there is, and whether it is working.
   It works in every converter. To give a new item, carry it; for a liquid, carry its bucket.
 - **Remove** deletes a conversion you made.
 
-## 6. Check it in the game
+## 6. The player mechanics screen
+
+It joins what each player carries (mana, thirst, health, food, levels…). Open it with `/puente player`, or in Options → Mods → Puente →
+Config → **Player mechanics**. The top line shows how much you have of each thing.
+
+- **New** (with cheats on): choose **When** it happens (every so often, while you sneak, or on any mod's event), what it **Takes**, what it
+  **Gives** (effects too, such as Speed) and, if you like, **Only if** you have more or less of something. The whole rule is written below.
+- **Yes / No** turns a rule on or off, and **Remove** deletes your own. Rules work for every player.
+
+Your mod does not have to do anything: offering its amount (`"donde": "jugador"`) or announcing its event is enough.
+
+## 7. Touch buttons for the mods' keys
+
+A phone has no keyboard. Options → Mods → Puente → Config → **Touch buttons** lists every key your mods use:
+
+1. Leave on **Yes** the ones you want as a button and tap **Save**.
+2. In the game's touch controls menu choose the **Puente** layout. It is a copy of yours plus those buttons, and you can move them there.
+
+To remove them, choose your own layout again: Puente never changes it. After changing something and saving, choose **Puente** again.
+A key two mods share is a single button. Keys with no binding, or that need two at once, must be set in Controls first.
+A mod with more than 8 keys starts without buttons.
+
+If you make a mod: register your keys and name them in the language file (`key.my_mod.my_key`, ending in the key's own id). Puente finds them by itself.
+
+## 8. Check it in the game
 
 | Command | What it tells |
 |---|---|
