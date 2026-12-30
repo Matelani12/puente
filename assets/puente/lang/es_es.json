@@ -10,5 +10,22 @@
  "puente.menu.si": "Sí",
  "puente.menu.no": "No",
  "puente.menu.conoce": "Conoce el puente; de momento, nada en común",
- "puente.menu.mal": "No se guardó: %s está mal escrito"
+ "puente.menu.mal": "No se guardó: %s está mal escrito",
+ "puente.conversor.nueva": "Nueva conversión",
+ "puente.conversor.ayuda": "Toma del bloque de detrás y da al de delante",
+ "puente.conversor.nada": "Nada une aún lo de detrás con lo de delante",
+ "puente.conversor.nada_crea": "Toca «Nueva conversión» para elegir qué cambiar por qué",
+ "puente.conversor.nada_mira": "Con los trucos activados puedes crear una aquí mismo",
+ "puente.conversor.va": "Funcionando",
+ "puente.conversor.falta": "Falta detrás",
+ "puente.conversor.lleno": "No cabe delante",
+ "puente.conversor.apagada": "Apagada en este conversor",
+ "puente.conversor.quitar": "Quitar",
+ "puente.conversor.seguro": "¿Seguro?",
+ "puente.conversor.crear": "Crear",
+ "puente.conversor.da": "Da (detrás)",
+ "puente.conversor.recibe": "Recibe (delante)",
+ "puente.conversor.da_vacio": "Pon detrás un bloque con algo dentro",
+ "puente.conversor.recibe_vacio": "Pon delante un bloque que guarde algo. Lleva encima el objeto o el cubo que quieras dar",
+ "puente.conversor.elige": "Elige una cosa de cada lado"
 }

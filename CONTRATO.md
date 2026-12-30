@@ -342,3 +342,10 @@ el registro del juego no se traducen. Órdenes en inglés: `why`, `mechanics`, `
 
 Opciones → Mods → Puente → Config: los mods con los que se une cada uno y un interruptor. Escribe `mods` en
 `sunrise-mods/puente-excepciones.json` y recarga al cerrarlo. En el servidor de otro solo se mira.
+
+## Pantalla del conversor (desde la 0.11.0)
+
+- Canales `puente:conversor` (servidor → pantalla) y `puente:conversor_orden` (pantalla → servidor), opcionales. Quien tenga un
+  puente más viejo lo lee en el chat, como antes. No son para otros mods: pueden cambiar.
+- Lo apagado se guarda en cada conversor (`puente:apagadas`), por lo que dice la regla y no por su número. Al romperlo se olvida.
+- Crear y quitar piden el mismo permiso que `/puente convierte` y escriben el mismo archivo. Una regla que no sirve no se queda en él.

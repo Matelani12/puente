@@ -45,6 +45,11 @@ pub fn poner_mod(texto: Option<&str>, id: &str, apagado: bool) -> Result<Option<
     serde_json::to_string_pretty(&v).map(Some).map_err(|e| e.to_string())
 }
 
+/// Los números que se eligen con − y +: del 1 al 10 y luego redondos.
+pub const PASOS: [i64; 35] = [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 16, 20, 25, 30, 32, 40, 50, 64, 75, 100, 144, 150, 200, 250, 300, 400, 500, 750, 1000, 2000, 5000, 10_000, 100_000,
+];
+
 /// Corta un texto que no cabe.
 pub fn que_quepa(t: &str, ancho: f32, mide: impl Fn(&str) -> f32) -> String {
     if mide(t) <= ancho {

@@ -69,7 +69,16 @@ va con punto: `"Tanque.Nivel"`. Si el otro mod vuelve a poner su número, el ada
 El jugador puede hacer lo mismo sin archivos (hace falta ser operador), mirando el bloque:
 `/puente adapta Water agua 1000` crea `mio:agua`, y `/puente desadapta agua` lo quita.
 
-## 5. Compruébalo en el juego
+## 5. La pantalla del conversor
+
+Toca el conversor con la mano. Verás cada cambio posible entre el bloque de detrás y el de delante, cuánto hay y si funciona.
+
+- **Sí / No** lo enciende o apaga solo en ese conversor.
+- **Nueva conversión** (con los trucos activados): elige qué da y qué recibe, pon los números con − y + y toca «Crear».
+  Vale para todos los conversores. Para dar un objeto nuevo, llévalo encima; para un líquido, lleva su cubo.
+- **Quitar** borra una conversión hecha por ti.
+
+## 6. Compruébalo en el juego
 
 | Orden | Qué dice |
 |---|---|

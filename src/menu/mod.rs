@@ -1,5 +1,6 @@
 //! Opciones → Mods → Puente: los mods puestos, con quién se une cada uno y un interruptor.
 //! Escribe el mismo archivo de excepciones que se puede editar a mano.
+pub mod conversor;
 pub mod puro;
 
 use crate::{auto, formas, nucleo};
@@ -269,6 +270,10 @@ pub fn montar(host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {
     let [_, _, w, h] = event.screen.rect;
     let ancho = (w - 24.0).min(360.0);
     let x = ((w - ancho) / 2.0).floor();
+    if conversor::es_esta() {
+        event.widgets.add_widget(Box::new(conversor::panel([x, 31.0, ancho, h - 36.0])));
+        return;
+    }
     let zona = [x, ARRIBA, ancho, (h - ARRIBA - ABAJO).max(FILA)];
     event.widgets.add_widget(Box::new(Lista { zona, filas: filas(host, &[]), baja: 0.0, dedo: None, fija: de_otro(host), aviso: None }));
     let listo = Button::new([(w / 2.0 - 75.0).floor(), h - 25.0, 150.0, 20.0], Text::translate("gui.done", vec![]), |_, host| host.mod_screen_close(YO));
@@ -276,7 +281,7 @@ pub fn montar(host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {
 }
 
 pub fn pintar(host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
-    if !es_mia(host) {
+    if !es_mia(host) || conversor::es_esta() {
         return;
     }
     let ancho = event.draw.size()[0];
@@ -289,6 +294,9 @@ pub fn pintar(host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
 
 /// Al cerrarse, también con Escape o atrás.
 pub fn cerrar(host: &dyn ClientHost, de_puente: bool) {
+    if de_puente {
+        conversor::cerrar();
+    }
     if de_puente && CAMBIOS_AQUI.swap(false, Ordering::Relaxed) && host.local_player().is_some() && nucleo::listo() {
         CAMBIOS.store(true, Ordering::Relaxed);
     }

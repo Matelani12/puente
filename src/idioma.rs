@@ -46,6 +46,15 @@ pub fn decir(en: bool, texto: &str) -> String {
 /// corto posible, y también se traduce.
 const FRASES: &[(&str, &str)] = &[
     ("no se pudo recargar tras cambiar el menú: sal del mundo y vuelve a entrar", "could not reload after the menu change: leave the world and enter again"),
+    // La pantalla del conversor
+    ("Hecho: vale para todos los conversores", "Done: it works in every converter"),
+    ("Quitada", "Removed"),
+    ("ya hay una conversión de eso en eso", "there is already a conversion between those"),
+    ("No se puede: ir y volver daría cosas gratis", "Not possible: going there and back would give free things"),
+    ("Esa regla ya no está", "That rule is gone"),
+    ("Para eso hace falta tener los trucos activados", "That needs cheats turned on"),
+    ("esa regla está apagada en tus archivos", "that rule is turned off in your files"),
+    ("no se pudo guardar en el conversor", "could not save in the converter"),
     // Adaptadores
     ("adaptador {} apagado: su mod no hace caso a los cambios", "adapter {} turned off: its mod ignores the changes"),
     ("adaptador {}: {}", "adapter {}: {}"),
@@ -362,7 +371,7 @@ mod tests {
     }
 
     /// Piezas de un texto que se traduce entero, o que ya van en su idioma.
-    const TROZOS: [&str; 3] = ["X7 con X7", "«X7» X7", " and "];
+    const TROZOS: [&str; 4] = ["con las otras reglas", "X7 con X7", "«X7» X7", " and "];
 
     /// Un texto nuevo sin traducir hace fallar esta prueba.
     #[test]
@@ -370,7 +379,7 @@ mod tests {
         let aqui = std::path::Path::new(file!()).parent().unwrap();
         let mut faltan = Vec::new();
         let mut vistos = 0;
-        for archivo in ["lib", "material", "nucleo/mod", "nucleo/puro", "auto/mod", "auto/puro", "auto/varias", "formas/mod", "formas/puro", "formas/juego", "formas/conversor", "jei/mod", "jei/datos", "jei/conexiones"] {
+        for archivo in ["lib", "material", "nucleo/mod", "nucleo/puro", "auto/mod", "auto/puro", "auto/varias", "formas/mod", "formas/puro", "formas/juego", "formas/conversor", "formas/panel", "jei/mod", "jei/datos", "jei/conexiones"] {
             let codigo = std::fs::read_to_string(aqui.join(format!("{archivo}.rs"))).unwrap();
             for (n, linea) in codigo.lines().enumerate().take_while(|(_, l)| !l.starts_with("#[cfg(test)]")) {
                 if linea.trim_start().starts_with("//") || ["log::", "segun!", "Command::", "[(\"puente"].iter().any(|x| linea.contains(x)) {

@@ -82,7 +82,17 @@ a dot: `"Tank.Level"`. If the other mod keeps putting its own number back, the a
 Players can do the same without files (operators only) while looking at the block: `/puente adapt Water water 1000` creates
 `mio:water`, and `/puente unadapt water` removes it.
 
-## 5. Check it in the game
+## 5. The converter screen
+
+Touch the converter with your hand. It shows each possible trade between the block behind and the one in front, how much
+there is, and whether it is working.
+
+- **Yes / No** turns it on or off in that converter only.
+- **New conversion** (cheats on): choose what gives and what gets, set the numbers with − and +, and tap “Create”.
+  It works in every converter. To give a new item, carry it; for a liquid, carry its bucket.
+- **Remove** deletes a conversion you made.
+
+## 6. Check it in the game
 
 | Command | What it tells |
 |---|---|

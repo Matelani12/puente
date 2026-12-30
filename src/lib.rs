@@ -75,6 +75,7 @@ impl Hooks for Puente {
         jei::publicar(r);
         jei::conexiones::registrar(r);
         formas::conversor::registrar(r);
+        formas::panel::registrar(r);
         menu::registrar(r);
     }
 
@@ -113,6 +114,10 @@ impl Hooks for Puente {
             formas::pulso(host);
             menu::pulso(host);
         }
+    }
+
+    fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut mod_api::ClientTickPostEvent) {
+        menu::conversor::turno(host);
     }
 
     fn screen_init_post(&self, host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {

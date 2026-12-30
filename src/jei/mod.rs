@@ -3,7 +3,7 @@
 //! Sin JEI no hace nada. No nombra ningún mod ni ninguna mecánica.
 pub mod conexiones;
 mod datos;
-mod textos;
+pub mod textos;
 mod tipos;
 
 use crate::nucleo::puro::{Entrada, Excepciones};

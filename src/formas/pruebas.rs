@@ -114,6 +114,27 @@ fn lotes_enteros() {
 }
 
 #[test]
+fn quitar_no_descoloca_lo_apagado() {
+    let r = |n: i64| json!({"convierte": "objeto:m:a", "en": format!("objeto:m:b{n}"), "da": [1, 1]});
+    let antes = json!({"reglas": [r(1), r(2), r(3), r(4)], "apagar": ["puente-reglas.json#2", "puente-reglas.json#4", "otro:x"]}).to_string();
+    let v: Value = serde_json::from_str(&quitar(Some(&antes), 2).unwrap()).unwrap();
+    assert_eq!(v["apagar"], json!(["puente-reglas.json#3", "otro:x"]));
+    let v: Value = serde_json::from_str(&quitar(Some(&antes), 1).unwrap()).unwrap();
+    assert_eq!(v["apagar"], json!(["puente-reglas.json#1", "puente-reglas.json#3", "otro:x"]));
+    assert!(quitar(Some(&antes), 5).is_err());
+}
+
+#[test]
+fn una_nueva_no_anula_a_las_demas() {
+    let r = |t: &str| leer_regla(&escribir_convierte(t).unwrap()).unwrap();
+    let hay = [r("objeto:m:a objeto:m:b 4 1")];
+    assert!(cabe_con(&hay, &r("objeto:m:b objeto:m:a 1 4")).is_ok());
+    assert!(cabe_con(&hay, &r("objeto:m:b objeto:m:a 1 5")).unwrap_err().starts_with(VUELTA));
+    assert!(cabe_con(&hay, &r("objeto:m:a objeto:m:b 2 1")).is_err());
+    assert!(cabe_con(&hay, &r("objeto:m:a objeto:m:c 2 1")).is_ok());
+}
+
+#[test]
 fn vueltas_que_ganan() {
     let c = |de: &str, a: &str, x: i64, y: i64| regla(json!({"convierte": de, "en": a, "da": [x, y]}));
     let mut v = Vueltas::default();

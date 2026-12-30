@@ -10,5 +10,22 @@
  "puente.menu.si": "Yes",
  "puente.menu.no": "No",
  "puente.menu.conoce": "Works with Puente; nothing in common yet",
- "puente.menu.mal": "Not saved: %s is badly written"
+ "puente.menu.mal": "Not saved: %s is badly written",
+ "puente.conversor.nueva": "New conversion",
+ "puente.conversor.ayuda": "Takes from the block behind, gives to the one in front",
+ "puente.conversor.nada": "Nothing joins what is behind with what is in front yet",
+ "puente.conversor.nada_crea": "Tap “New conversion” to choose what turns into what",
+ "puente.conversor.nada_mira": "With cheats turned on you can create one right here",
+ "puente.conversor.va": "Working",
+ "puente.conversor.falta": "Not enough behind",
+ "puente.conversor.lleno": "No room in front",
+ "puente.conversor.apagada": "Off in this converter",
+ "puente.conversor.quitar": "Remove",
+ "puente.conversor.seguro": "Sure?",
+ "puente.conversor.crear": "Create",
+ "puente.conversor.da": "Gives (behind)",
+ "puente.conversor.recibe": "Gets (in front)",
+ "puente.conversor.da_vacio": "Put a block with something in it behind",
+ "puente.conversor.recibe_vacio": "Put a block that stores things in front. Carry the item or bucket you want to give",
+ "puente.conversor.elige": "Choose one thing on each side"
 }

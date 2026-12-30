@@ -4,7 +4,7 @@ description = """
 
 - **Shared materials.** Finds ingots, ores, dusts and woods that other mods forgot to tag, and adds the common tags.
 - **Missing recipes.** If a machine already handles three metals the same way, it works out the recipe for the new one, and refuses when that would give free material.
-- **Different mechanics.** Mana, pressure, temperature, energy: mods describe what they have in a few common forms, and simple rules join them. The converter block trades one for another.
+- **Different mechanics.** Mana, pressure, temperature, energy: mods describe what they have in a few common forms, and simple rules join them. The converter block trades one for another: touch it, pick what it takes and what it gives, and watch the amounts.
 - **Visible in JEI for Starling.** Every connection and value has its own page.
 - **Reads other mods' blocks.** An adapter turns a number stored by any block (water, heat, fuel) into an amount for the rules. Look at a block and type `/puente look`.
 - **You decide.** Options → Mods → Puente lists who connects with whom, with a switch for each mod, and `/puente why <text>` tells why each thing was or was not connected.

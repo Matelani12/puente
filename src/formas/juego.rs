@@ -14,6 +14,8 @@ const COMIDA: &str = "puente:comida";
 const NIVELES: &str = "puente:niveles";
 const FLUIDO: &str = "fluido:";
 const OBJETO: &str = "objeto:";
+/// Un almacén enorme no debe parar el juego.
+const CASILLAS: usize = 512;
 
 /// Las entradas del puente en cada forma.
 pub fn entradas(forma: &str, servicio: &str) -> Vec<Value> {
@@ -242,6 +244,32 @@ fn dentro<R: PartialEq>(host: &mut dyn ServerHost, h: &Capability<dyn ResourceHa
 
 fn mover<R>(host: &mut dyn ServerHost, h: &Capability<dyn ResourceHandler<R>>, r: &R, n: i64, simular: bool) -> i64 {
     en_transaccion(host, n, simular, &|host, tx, n| h.insert(host, tx, r, n).unwrap_or(0), &|host, tx, n| h.extract(host, tx, r, n).unwrap_or(0))
+}
+
+/// Los objetos y líquidos que hay ahí dentro, sin repetir.
+pub fn contenido(host: &mut dyn ServerHost, s: &Sitio) -> Vec<String> {
+    let mut ids = std::collections::BTreeSet::new();
+    if let Some(h) = fluidos(host, s) {
+        for i in 0..h.size(host).min(CASILLAS) {
+            let id = h.resource(host, i).and_then(|r| r.fluid().key().and_then(|f| f.id(host).map(str::to_owned)));
+            ids.extend(id.map(|id| format!("{FLUIDO}{id}")));
+        }
+    }
+    if let Some(h) = objetos(host, s) {
+        for i in 0..h.size(host).min(CASILLAS) {
+            let id = h.resource(host, i).and_then(|r| r.item().id(host).map(str::to_owned));
+            ids.extend(id.map(|id| format!("{OBJETO}{id}")));
+        }
+    }
+    ids.into_iter().collect()
+}
+
+/// Lo que lleva encima, y el líquido de los cubos: sirve de muestra para elegir qué dar.
+pub fn lo_que_lleva(host: &dyn ServerHost, j: PlayerRef) -> Vec<String> {
+    let objetos: std::collections::BTreeSet<String> =
+        j.with_inventory(host, |v| v.iter().filter_map(|(_, p)| p.item().id(host).map(str::to_owned)).collect()).unwrap_or_default();
+    let cubos = objetos.iter().filter_map(|o| o.strip_suffix("_bucket")).filter(|f| host.fluid_key(f).is_some()).map(|f| format!("{FLUIDO}{f}"));
+    cubos.chain(objetos.iter().map(|o| format!("{OBJETO}{o}"))).collect()
 }
 
 // ---- Sucesos ----
