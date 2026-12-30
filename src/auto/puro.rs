@@ -245,6 +245,113 @@ pub fn leer_coste(v: &Value) -> Option<Receta> {
     }
 }
 
+/// Lo que entra y lo que sale de media en una receta de cualquier máquina. Los ids llevan delante
+/// `objeto:` o `fluido:` (en mb); una etiqueta, `#`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Proceso {
+    pub entradas: Vec<(BTreeSet<String>, f64)>,
+    pub salidas: Vec<(String, f64)>,
+}
+
+/// Campos con un número que no es algo que se gaste (o que, si se gasta, no cambia el precio).
+fn no_cuesta(campo: &str) -> bool {
+    ["time", "tick", "duration", "experience", "xp", "tier", "speed", "heat", "temperature", "energy", "power", "stress", "rpm", "width", "height"]
+        .iter()
+        .any(|x| campo.contains(x))
+}
+
+/// Una cosa que entra: opciones y cuánto.
+fn entra(v: &Value) -> Option<(BTreeSet<String>, f64)> {
+    if let Some(o) = v.as_object() {
+        let n = |c: &str| o.get(c).map(|n| n.as_f64().filter(|n| *n > 0.0));
+        if let Some(f) = o.get("fluid") {
+            return Some(([format!("fluido:{}", completo(f.as_str()?))].into(), n("amount").unwrap_or(Some(1000.0))?));
+        }
+        let cuantos = n("count").unwrap_or(Some(1.0))?;
+        if let Some(dentro) = o.get("ingredient") {
+            let (opciones, m) = entra(dentro)?;
+            return Some((opciones, m * cuantos));
+        }
+        // Una etiqueta de líquidos, o una forma que no se conoce.
+        if o.contains_key("amount") || con_azar(v) {
+            return None;
+        }
+        return Some((ingrediente(v)?.into_iter().map(de_objeto).collect(), cuantos));
+    }
+    Some((ingrediente(v)?.into_iter().map(de_objeto).collect(), 1.0))
+}
+
+fn de_objeto(id: String) -> String {
+    if id.starts_with('#') { id } else { format!("objeto:{id}") }
+}
+
+fn sale(v: &Value) -> Option<(String, f64)> {
+    let Some(o) = v.as_object() else { return Some((format!("objeto:{}", completo(v.as_str()?)), 1.0)) };
+    let numero = |c: &str| o.get(c).map(Value::as_f64);
+    if o.contains_key("weight") || o.contains_key("tag") {
+        return None;
+    }
+    let suerte = numero("chance").or_else(|| numero("probability")).unwrap_or(Some(1.0))?;
+    let (id, n) = if let Some(f) = o.get("fluid") {
+        (format!("fluido:{}", completo(f.as_str()?)), numero("amount").unwrap_or(Some(1000.0))?)
+    } else {
+        let id = completo(o.get("id").or_else(|| o.get("item"))?.as_str()?);
+        match (numero("count"), numero("amount")) {
+            (None, Some(mb)) => (format!("fluido:{id}"), mb?),
+            (n, _) => (format!("objeto:{id}"), n.unwrap_or(Some(1.0))?),
+        }
+    };
+    (n > 0.0 && suerte > 0.0).then_some((id, n * suerte))
+}
+
+/// `None` si algo no se entiende o si gasta algo que no se sabe valorar (maná, esencias…): un
+/// precio a medias sería peor que ninguno.
+pub fn leer_proceso(v: &Value) -> Option<Proceso> {
+    if condicionada(v) {
+        return None;
+    }
+    if let Some(r) = leer_coste(v) {
+        let entradas = r.entradas.into_iter().map(|(i, n)| (i.into_iter().map(de_objeto).collect(), f64::from(n))).collect();
+        return Some(Proceso { entradas, salidas: vec![(de_objeto(r.salida), f64::from(r.cantidad))] });
+    }
+    let (mut entradas, mut salidas) = (Vec::new(), Vec::new());
+    for (campo, x) in v.as_object()? {
+        match (campo.as_str(), x) {
+            // En plural, un hueco cada uno; en singular, una lista son opciones.
+            ("ingredients" | "inputs", Value::Array(a)) => {
+                for i in a {
+                    entradas.push(entra(i)?);
+                }
+            }
+            ("ingredient" | "ingredients" | "input" | "inputs", uno) => entradas.push(entra(uno)?),
+            ("result" | "results" | "output" | "outputs", Value::Array(a)) => {
+                for s in a {
+                    salidas.push(sale(s)?);
+                }
+            }
+            ("result" | "results" | "output" | "outputs", uno) => salidas.push(sale(uno)?),
+            ("key", claves) => {
+                let patron = v.get("pattern")?.as_array()?;
+                for (c, i) in claves.as_object()? {
+                    let n = patron.iter().filter_map(Value::as_str).flat_map(str::chars).filter(|x| c.starts_with(*x)).count();
+                    let (opciones, m) = entra(i)?;
+                    entradas.push((opciones, m * n as f64));
+                }
+            }
+            ("pattern" | "type", _) | (_, Value::Bool(_) | Value::Null) => {}
+            // Un id donde no se espera puede ser algo que se gasta.
+            (_, Value::String(s)) if !s.contains(':') && !s.starts_with('#') => {}
+            (otro, Value::Number(_)) if no_cuesta(otro) => {}
+            _ => return None,
+        }
+    }
+    // La herramienta que se usa sin gastarse va la última.
+    if v["keep_held_item"] == true && entradas.len() > 1 {
+        entradas.pop();
+    }
+    (!entradas.is_empty() && !salidas.is_empty()).then_some(Proceso { entradas, salidas })
+}
+
 /// Etiquetas resueltas: nombre → objetos.
 pub type Etiquetas = BTreeMap<String, BTreeSet<String>>;
 

@@ -810,7 +810,7 @@ pub struct Receta {
 }
 
 /// Lo que una receta deja en la mano de un ingrediente (el cubo de la leche).
-fn resto(id: &str) -> Option<&'static str> {
+pub fn resto(id: &str) -> Option<&'static str> {
     match id {
         "minecraft:honey_bottle" | "minecraft:dragon_breath" => Some("minecraft:glass_bottle"),
         _ if id.ends_with("_bucket") => Some("minecraft:bucket"),

@@ -151,13 +151,16 @@ fn vista(host: &mut dyn ServerHost, t: &Todo, en: bool, jugador: PlayerRef, (niv
 }
 
 /// Lo que vale cada objeto, según las recetas. Se calcula una vez por cada recarga.
-fn valores(t: &Todo) -> Arc<BTreeMap<String, i64>> {
-    static HECHOS: Mutex<Option<(u64, Arc<BTreeMap<String, i64>>)>> = Mutex::new(None);
+fn valores(t: &Todo) -> Arc<precio::Tabla> {
+    static HECHOS: Mutex<Option<(u64, Arc<precio::Tabla>)>> = Mutex::new(None);
     let mut hechos = HECHOS.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((_, v)) = hechos.as_ref().filter(|(g, _)| *g == t.generacion) {
         return v.clone();
     }
-    let v = Arc::new(precio::objetos(&crate::auto::recetas_que_se_entienden(), &crate::auto::crudos()));
+    let empieza = std::time::Instant::now();
+    let procesos = crate::auto::procesos();
+    let v = Arc::new(precio::tabla(&crate::auto::recetas_que_se_entienden(), &crate::auto::crudos(), &crate::auto::minerales(), &procesos));
+    log::info!("puente: precios con {} recetas, en {} ms", procesos.len(), empieza.elapsed().as_millis());
     *hechos = Some((t.generacion, v.clone()));
     v
 }

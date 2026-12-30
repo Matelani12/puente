@@ -354,6 +354,11 @@ Opciones → Mods → Puente → Config: los mods con los que se une cada uno y 
 
 - Solo proponen: ninguna regla se crea ni se cambia sin que el jugador la acepte. Están en `puente/src/formas/precio.rs`, en puntos.
 - Un objeto vale lo que cuestan sus ingredientes por el camino más barato, también los de otros mods. Sin receta ni valor, no hay precio.
+- Desde la 0.13.0 cuentan también las recetas de máquinas de cualquier mod que vengan en archivos: comprar algo cuesta al menos lo
+  que una máquina saca de ello, y nada se vende por más de lo que cuesta sacarlo. Se lee `ingredient(s)`/`input(s)` y
+  `result(s)`/`output(s)`, con `count`, `amount`, `fluid` y `chance`. Si la receta gasta algo más que no se conoce (maná, esencias,
+  pasos), no se usa. Las que un mod hace solo por código no se ven.
+- Un mineral que nada explica cuenta como el hierro y sale como aproximado.
 - Una cantidad de un mod vale lo que diga una regla que ya la cambie por algo conocido. **Para fijar el precio justo de tu maná,
   trae en tu mod una regla que lo una con un objeto del juego.** Sin eso se calcula por el máximo del bloque y sale como aproximado.
 - No se propone lo que ya hace otra regla ni lo que, al volver, daría recursos gratis.

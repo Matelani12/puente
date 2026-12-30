@@ -430,6 +430,28 @@ pub fn recetas_que_se_entienden() -> Vec<crate::formas::puro::Receta> {
         .collect()
 }
 
+/// Todas las recetas que se entienden, también las de máquinas de otros mods.
+pub fn procesos() -> Vec<puro::Proceso> {
+    let guard = visto();
+    let Some(v) = guard.as_ref() else { return Vec::new() };
+    let abrir = |opciones: BTreeSet<String>| -> BTreeSet<String> {
+        opciones
+            .into_iter()
+            .flat_map(|o| match o.strip_prefix('#') {
+                Some(t) => v.etiquetas.get(t).into_iter().flatten().map(|o| format!("objeto:{o}")).collect(),
+                None => vec![o],
+            })
+            .collect()
+    };
+    let mut todos: Vec<puro::Proceso> = v.recetas.values().filter_map(puro::leer_proceso).collect();
+    for p in &mut todos {
+        for (opciones, _) in &mut p.entradas {
+            *opciones = abrir(std::mem::take(opciones));
+        }
+    }
+    todos
+}
+
 /// Las menas y los materiales en bruto: por su etiqueta común o por la familia que les tocó.
 pub fn crudos() -> BTreeSet<String> {
     let guard = visto();
@@ -437,6 +459,18 @@ pub fn crudos() -> BTreeSet<String> {
     let etiquetados = ["c:ores", "c:raw_materials"].into_iter().filter_map(|t| v.etiquetas.get(t)).flatten();
     let de_familia = v.resultado.familias.values().flat_map(|f| [puro::Forma::Mena, puro::Forma::Bruto].into_iter().filter_map(|x| f.get(&x)));
     etiquetados.chain(de_familia.flat_map(|o| o.keys())).cloned().collect()
+}
+
+/// Los crudos, y los lingotes de los metales que salen de una mena.
+pub fn minerales() -> BTreeSet<String> {
+    let mut todos = crudos();
+    let guard = visto();
+    for f in guard.iter().flat_map(|v| v.resultado.familias.values()) {
+        if f.contains_key(&puro::Forma::Mena) || f.contains_key(&puro::Forma::Bruto) {
+            todos.extend(f.get(&puro::Forma::Lingote).into_iter().flat_map(|o| o.keys().cloned()));
+        }
+    }
+    todos
 }
 
 /// Lo que se anuncia como datos del puente, además de lo de otros módulos.

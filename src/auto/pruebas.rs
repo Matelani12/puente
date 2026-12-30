@@ -329,3 +329,39 @@ fn el_cortapiedras_cuenta_para_el_precio() {
     let r = leer_coste(&v).unwrap();
     assert_eq!((r.salida.as_str(), r.cantidad), ("minecraft:cut_copper", 4));
 }
+
+#[test]
+fn recetas_de_maquinas() {
+    let p = |v: Value| leer_proceso(&v);
+    let entra = |ids: &[&str], n: f64| (s(ids), n);
+    let sale = |id: &str, n: f64| (id.to_owned(), n);
+    let triturar = p(json!({"type": "m:crushing", "ingredients": ["#c:ores/tin"], "processing_time": 400,
+        "results": [{"id": "m:tin", "count": 2}, {"id": "m:tin", "chance": 0.5}, {"id": "m:jugo", "amount": 250}]}))
+    .unwrap();
+    assert_eq!(triturar.entradas, [entra(&["#c:ores/tin"], 1.0)]);
+    assert_eq!(triturar.salidas, [sale("objeto:m:tin", 2.0), sale("objeto:m:tin", 0.5), sale("fluido:m:jugo", 250.0)]);
+    let mezcla = p(json!({"type": "m:mixing", "heat_requirement": "heated", "ingredients": [["m:a", "m:b"], {"tag": "c:x", "count": 3},
+        {"type": "neoforge:single", "amount": 100, "fluid": "minecraft:lava"}], "result": "m:c"}))
+    .unwrap();
+    assert_eq!(mezcla.entradas, [entra(&["objeto:m:a", "objeto:m:b"], 1.0), entra(&["#c:x"], 3.0), entra(&["fluido:minecraft:lava"], 100.0)]);
+    // La herramienta no se gasta.
+    let lijar = p(json!({"type": "m:deploying", "ingredients": ["m:a", "#m:lijas"], "keep_held_item": true, "results": [{"id": "m:b"}]})).unwrap();
+    assert_eq!(lijar.entradas.len(), 1);
+    // Mesa grande, y las de siempre con sus opciones.
+    let grande = p(json!({"type": "m:mechanical_crafting", "key": {"X": "m:a"}, "pattern": ["XX", " X"], "result": {"id": "m:b"}})).unwrap();
+    assert_eq!(grande.entradas, [entra(&["objeto:m:a"], 3.0)]);
+    assert_eq!(p(horno("m:a", "m:b")).unwrap().salidas, [sale("objeto:m:b", 1.0)]);
+    // Gasta algo más, va por pesos o por pasos: no se adivina.
+    for v in [
+        json!({"type": "m:infusion", "ingredient": "m:a", "mana": 300, "result": "m:b"}),
+        json!({"type": "m:infusion", "ingredient": "m:a", "aspects": {"ignis": 4}, "result": "m:b"}),
+        json!({"type": "m:sorteo", "ingredient": "m:a", "results": [{"id": "m:b", "weight": 3}]}),
+        json!({"type": "m:cadena", "ingredient": "m:a", "sequence": [{}], "results": [{"id": "m:b"}]}),
+        json!({"type": "m:x", "ingredient": {"tag": "c:agua", "amount": 5}, "result": "m:b"}),
+        json!({"type": "m:x", "neoforge:conditions": [], "ingredient": "m:a", "result": "m:b"}),
+        json!({"type": "minecraft:crafting_transmute", "category": "misc", "input": "m:a", "material": "m:tinte", "result": "m:b"}),
+        json!({"type": "m:x", "result": "m:b"}),
+    ] {
+        assert!(leer_proceso(&v).is_none(), "{v}");
+    }
+}

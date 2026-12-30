@@ -89,7 +89,7 @@ there is, and whether it is working.
 
 - **Yes / No** turns it on or off in that converter only.
 - **Suggestions** (cheats on): ready-made trades between those two blocks. Tap “Use” and that is it.
-  “Fair price” comes from what each thing costs to make; “Rough price”, from how much fits in the block.
+  “Fair price” comes from what each thing costs to make, also with other mods' machines; “Rough price”, from how much fits in the block.
 - **New conversion** (cheats on): choose what gives and what gets. If the price is known, the numbers fill in
   by themselves; change them with − and +, and tap “Create”.
   It works in every converter. To give a new item, carry it; for a liquid, carry its bucket.
