@@ -27,5 +27,10 @@
  "puente.conversor.recibe": "Recibe (delante)",
  "puente.conversor.da_vacio": "Pon detrás un bloque con algo dentro",
  "puente.conversor.recibe_vacio": "Pon delante un bloque que guarde algo. Lleva encima el objeto o el cubo que quieras dar",
- "puente.conversor.elige": "Elige una cosa de cada lado"
+ "puente.conversor.elige": "Elige una cosa de cada lado",
+  "puente.conversor.sugiere": "Sugerencias: toca «Usar» y valdrá en todos los conversores",
+  "puente.conversor.usar": "Usar",
+  "puente.conversor.justo": "Precio justo",
+  "puente.conversor.aprox": "Precio aproximado",
+  "puente.conversor.sin_precio": "Sin precio conocido"
 }

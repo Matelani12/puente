@@ -6,6 +6,7 @@ pub mod conversor;
 pub mod juego;
 pub mod mirar;
 pub mod panel;
+pub mod precio;
 pub mod puro;
 
 use crate::auto;

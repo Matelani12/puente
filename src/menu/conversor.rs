@@ -2,6 +2,7 @@
 //! tocando. Solo enseña lo que manda el servidor y le pide cambios; no decide nada.
 use super::{puro, tr};
 use crate::formas::panel::{ORDEN, Orden};
+use crate::formas::precio;
 use crate::jei::textos::con_nombres;
 use mod_api::client::widgets::ScreenWidget;
 use mod_api::{ClientHost, DrawContext, Identifier, ItemStack, SoundPlay};
@@ -10,10 +11,13 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 const FILA: f32 = 30.0;
+const CABEZA: f32 = 16.0;
 const OPCION: f32 = 22.0;
 const PIE: f32 = 26.0;
 /// Menos que esto es un toque; más, deslizar.
 const TOQUE: f32 = 4.0;
+/// Lo más que se propone juntar de un objeto cuando un montón no basta.
+const MONTONES: i64 = 100_000;
 /// Lo que tarda en irse un aviso.
 const AVISO: Duration = Duration::from_secs(8);
 const GRIS: u32 = 0xFFA0_A0B8;
@@ -118,6 +122,8 @@ enum Toque {
     /// Qué número, hacia dónde.
     Paso(usize, bool),
     Crear,
+    /// Una sugerencia: qué, por qué y cuánto.
+    Usar(String, String, [i64; 2]),
 }
 
 #[derive(Default)]
@@ -176,6 +182,21 @@ const VERDE: u32 = 0xFF2E_7D32;
 const ROJO: u32 = 0xFF70_3030;
 const PIEDRA: u32 = 0xFF50_5058;
 
+/// Cómo se llama un precio, y su color.
+fn como(aprox: bool) -> (&'static str, u32) {
+    if aprox { ("puente.conversor.aprox", 0xFFE0_C060) } else { ("puente.conversor.justo", 0xFF80_E080) }
+}
+
+/// El cambio justo entre lo elegido a cada lado, y si es aproximado.
+fn justo(v: &Value, elegidas: &[Option<String>; 2]) -> Option<([i64; 2], bool)> {
+    let c = |i: usize| v[["dan", "reciben"][i]].as_array()?.iter().find(|c| elegidas[i].is_some() && c[0][0].as_str() == elegidas[i].as_deref());
+    let (de, a) = (c(0)?, c(1)?);
+    let (vale, cuesta, topes) = (de[3].as_f64()?, a[3].as_f64()?, [de[4].as_i64()?, a[4].as_i64()?]);
+    // Si no llega con un montón, de varios.
+    let l = precio::lote(vale, cuesta, topes).or_else(|| precio::lote(vale, cuesta, topes.map(|t| t.max(MONTONES))))?;
+    Some((l, de[5] == true || a[5] == true))
+}
+
 impl Panel {
     fn lista(&mut self, i: usize, zona: [f32; 4], filas: usize, alto: f32) -> f32 {
         let tope = (filas as f32 * alto - zona[3]).max(0.0);
@@ -196,13 +217,16 @@ impl Panel {
         let zona = [x, y, w, h - PIE - 14.0];
         draw.fill(zona, 0x9000_0000);
         let reglas = v["reglas"].as_array().cloned().unwrap_or_default();
+        let sugiere = v["sugiere"].as_array().cloned().unwrap_or_default();
         if let Some(e) = v["error"].as_str() {
             centrado(draw, zona, e, y + 20.0, 0xFFFF_9090);
-        } else if reglas.is_empty() {
+        } else if reglas.is_empty() && sugiere.is_empty() {
             centrado(draw, zona, &tr(host, "puente.conversor.nada"), y + 16.0, BLANCO);
             centrado(draw, zona, &tr(host, if edita { "puente.conversor.nada_crea" } else { "puente.conversor.nada_mira" }), y + 50.0, GRIS);
         }
-        let baja = self.lista(0, zona, reglas.len(), FILA);
+        let tras_reglas = reglas.len() as f32 * FILA;
+        let largo = tras_reglas + if sugiere.is_empty() { 0.0 } else { CABEZA + sugiere.len() as f32 * FILA };
+        let baja = self.lista(0, zona, 1, largo);
         let (si, no, quitar, seguro) =
             (tr(host, "puente.menu.si"), tr(host, "puente.menu.no"), tr(host, "puente.conversor.quitar"), tr(host, "puente.conversor.seguro"));
         let mut toques = Vec::new();
@@ -247,6 +271,33 @@ impl Panel {
                 let t = puro::que_quepa(&tr(host, estado), ancho - ya, |t| draw.text_width(t));
                 draw.text(&t, [tx + ya, fy + 17.0], color, false);
                 draw.fill([x + 4.0, fy + FILA - 1.0, w - 8.0, 1.0], 0x30FF_FFFF);
+            }
+            if sugiere.is_empty() {
+                return;
+            }
+            let sy = y + tras_reglas - baja;
+            let t = puro::que_quepa(&tr(host, "puente.conversor.sugiere"), w - 12.0, |t| draw.text_width(t));
+            draw.text(&t, [x + 6.0, sy + 5.0], 0xFFFF_E080, true);
+            for (i, s) in sugiere.iter().enumerate() {
+                let fy = sy + CABEZA + i as f32 * FILA;
+                if fy + FILA < y || fy > y + zona[3] {
+                    continue;
+                }
+                let b = [x + w - 52.0, fy + 5.0, 44.0, 20.0];
+                boton(draw, b, &tr(host, "puente.conversor.usar"), VERDE, mouse);
+                if let (Some(de), Some(a), Some(g), Some(d)) = (s["de"][0].as_str(), s["a"][0].as_str(), s["da"][0].as_i64(), s["da"][1].as_i64()) {
+                    toques.push((corta(b, zona), Toque::Usar(de.to_owned(), a.to_owned(), [g, d])));
+                }
+                let mut tx = x + 6.0;
+                tx += icono(host, draw, &s["de"][0], [tx, fy + 7.0]);
+                tx += icono(host, draw, &s["a"][0], [tx, fy + 7.0]);
+                let ancho = b[0] - 6.0 - tx;
+                let cambio = format!("{} {} → {} {}", s["da"][0], titulo(host, &s["de"]), s["da"][1], titulo(host, &s["a"]));
+                let t = puro::que_quepa(&cambio, ancho, |t| draw.text_width(t));
+                draw.text(&t, [tx, fy + 5.0], BLANCO, true);
+                let (dice, color) = como(s["aprox"] == true);
+                let t = puro::que_quepa(&tr(host, dice), ancho, |t| draw.text_width(t));
+                draw.text(&t, [tx, fy + 17.0], color, false);
             }
         });
         self.toques.extend(toques);
@@ -323,12 +374,18 @@ impl Panel {
             let c = v[["dan", "reciben"][i]].as_array()?.iter().find(|c| c[0][0].as_str().is_some() && c[0][0].as_str() == self.elegidas[i].as_deref())?;
             Some(titulo(host, &c[0]))
         };
+        let da = self.pasos.map(|p| puro::PASOS[p]);
+        let (es_justo, color) = match justo(v, &self.elegidas) {
+            None => (format!(" · {}", tr(host, "puente.conversor.sin_precio")), 0xFFE0_C060),
+            Some((l, aprox)) if l == da => (format!(" · {}", tr(host, como(aprox).0)), como(aprox).1),
+            Some(_) => (String::new(), BLANCO),
+        };
         let (listo, dice) = match (nombre(0), nombre(1)) {
-            (Some(de), Some(a)) => (true, format!("{} {de} → {} {a}", puro::PASOS[self.pasos[0]], puro::PASOS[self.pasos[1]])),
+            (Some(de), Some(a)) => (true, format!("{} {de} → {} {a}{es_justo}", da[0], da[1])),
             _ => (false, tr(host, "puente.conversor.elige")),
         };
         let t = puro::que_quepa(&dice, w, |t| draw.text_width(t));
-        draw.text(&t, [x + (w - draw.text_width(&t)) / 2.0, numeros + 25.0], if listo { 0xFF80_E080 } else { GRIS }, true);
+        draw.text(&t, [x + (w - draw.text_width(&t)) / 2.0, numeros + 25.0], if listo { color } else { GRIS }, true);
         let r = [x, pie, mitad, 20.0];
         boton(draw, r, &tr(host, "puente.conversor.crear"), if listo { VERDE } else { 0xFF30_3034 }, mouse);
         if listo {
@@ -354,7 +411,21 @@ impl Panel {
             // Se borra para todos: hay que tocar dos veces.
             Toque::Quitar(n, clave) if segura.as_ref() == Some(&clave) => pedir(host, json!({"pos": pos, "op": "quita", "mia": n, "clave": clave})),
             Toque::Quitar(_, clave) => self.segura = Some(clave),
-            Toque::Elegir(i, id) => self.elegidas[i] = Some(id),
+            Toque::Elegir(i, id) => {
+                self.elegidas[i] = Some(id);
+                // Con las dos elegidas, los números empiezan en el precio justo.
+                if self.elegidas.iter().all(Option::is_some) {
+                    let l = abierta().as_ref().and_then(|a| justo(&a.vista, &self.elegidas)).map_or([1, 1], |(l, _)| l);
+                    self.pasos = l.map(|n| puro::PASOS.iter().position(|p| *p == n).unwrap_or(0));
+                }
+            }
+            Toque::Usar(de, a, da) => {
+                // Ya está pedida: que no se pueda tocar otra vez.
+                if let Some(x) = abierta().as_mut().and_then(|x| x.vista["sugiere"].as_array_mut()) {
+                    x.retain(|s| s["de"][0] != de.as_str() || s["a"][0] != a.as_str());
+                }
+                pedir(host, json!({"pos": pos, "op": "crea", "de": de, "a": a, "da": da}));
+            }
             Toque::Paso(i, true) => self.pasos[i] = (self.pasos[i] + 1).min(puro::PASOS.len() - 1),
             Toque::Paso(i, false) => self.pasos[i] = self.pasos[i].saturating_sub(1),
             Toque::Crear => {

@@ -349,3 +349,11 @@ Opciones → Mods → Puente → Config: los mods con los que se une cada uno y 
   puente más viejo lo lee en el chat, como antes. No son para otros mods: pueden cambiar.
 - Lo apagado se guarda en cada conversor (`puente:apagadas`), por lo que dice la regla y no por su número. Al romperlo se olvida.
 - Crear y quitar piden el mismo permiso que `/puente convierte` y escriben el mismo archivo. Una regla que no sirve no se queda en él.
+
+## Precios sugeridos (desde la 0.12.0)
+
+- Solo proponen: ninguna regla se crea ni se cambia sin que el jugador la acepte. Están en `puente/src/formas/precio.rs`, en puntos.
+- Un objeto vale lo que cuestan sus ingredientes por el camino más barato, también los de otros mods. Sin receta ni valor, no hay precio.
+- Una cantidad de un mod vale lo que diga una regla que ya la cambie por algo conocido. **Para fijar el precio justo de tu maná,
+  trae en tu mod una regla que lo una con un objeto del juego.** Sin eso se calcula por el máximo del bloque y sale como aproximado.
+- No se propone lo que ya hace otra regla ni lo que, al volver, daría recursos gratis.

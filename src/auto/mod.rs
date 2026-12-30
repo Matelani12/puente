@@ -421,7 +421,7 @@ pub fn recetas_que_se_entienden() -> Vec<crate::formas::puro::Receta> {
     };
     v.recetas
         .values()
-        .filter_map(puro::leer_receta)
+        .filter_map(puro::leer_coste)
         .map(|r| crate::formas::puro::Receta {
             entradas: r.entradas.into_iter().map(|(i, n)| (abrir(i), i64::from(n))).collect(),
             salida: r.salida,

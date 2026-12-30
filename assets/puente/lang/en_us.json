@@ -27,5 +27,10 @@
  "puente.conversor.recibe": "Gets (in front)",
  "puente.conversor.da_vacio": "Put a block with something in it behind",
  "puente.conversor.recibe_vacio": "Put a block that stores things in front. Carry the item or bucket you want to give",
- "puente.conversor.elige": "Choose one thing on each side"
+ "puente.conversor.elige": "Choose one thing on each side",
+  "puente.conversor.sugiere": "Suggestions: tap “Use” and it works in every converter",
+  "puente.conversor.usar": "Use",
+  "puente.conversor.justo": "Fair price",
+  "puente.conversor.aprox": "Rough price",
+  "puente.conversor.sin_precio": "No known price"
 }

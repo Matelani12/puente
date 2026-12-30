@@ -232,6 +232,19 @@ pub fn leer_receta(v: &Value) -> Option<Receta> {
     (!entradas.is_empty()).then_some(Receta { clase, entradas, salida, cantidad })
 }
 
+/// Como `leer_receta`, y además las de una cosa por otra que solo sirven para saber qué cuesta algo:
+/// el cortapiedras saca más losas de un bloque que la mesa.
+pub fn leer_coste(v: &Value) -> Option<Receta> {
+    match tipo_de(v)?.as_str() {
+        "minecraft:stonecutting" | "minecraft:smoking" | "minecraft:campfire_cooking" => {
+            let mut v = v.clone();
+            v["type"] = Value::from("minecraft:smelting");
+            leer_receta(&v)
+        }
+        _ => leer_receta(v),
+    }
+}
+
 /// Etiquetas resueltas: nombre → objetos.
 pub type Etiquetas = BTreeMap<String, BTreeSet<String>>;
 

@@ -74,7 +74,10 @@ El jugador puede hacer lo mismo sin archivos (hace falta ser operador), mirando 
 Toca el conversor con la mano. Verás cada cambio posible entre el bloque de detrás y el de delante, cuánto hay y si funciona.
 
 - **Sí / No** lo enciende o apaga solo en ese conversor.
-- **Nueva conversión** (con los trucos activados): elige qué da y qué recibe, pon los números con − y + y toca «Crear».
+- **Sugerencias** (con los trucos activados): cambios ya pensados entre esos dos bloques. Toca «Usar» y listo.
+  «Precio justo» sale de lo que cuesta fabricar cada cosa; «Precio aproximado», de cuánto cabe en el bloque.
+- **Nueva conversión** (con los trucos activados): elige qué da y qué recibe. Si se conoce el precio, los números salen solos;
+  cámbialos con − y + y toca «Crear».
   Vale para todos los conversores. Para dar un objeto nuevo, llévalo encima; para un líquido, lleva su cubo.
 - **Quitar** borra una conversión hecha por ti.
 

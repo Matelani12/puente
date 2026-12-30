@@ -717,7 +717,7 @@ impl Regla {
     }
 
     /// Los cambios fijos de una cosa por otra: (de, a, cuánto da cada unidad).
-    fn cambios(&self) -> Vec<(&str, &str, f64)> {
+    pub fn cambios(&self) -> Vec<(&str, &str, f64)> {
         match self {
             Regla::Conversion(c) => vec![(&c.de, &c.a, c.da.1 as f64 / c.da.0 as f64)],
             Regla::Reaccion(r) => match r.paga.as_slice() {
@@ -767,10 +767,15 @@ impl Vueltas {
         hay.get(a).copied()
     }
 
+    /// Si ese cambio cerraría una vuelta que gana.
+    pub fn gana(&self, de: &str, a: &str, razon: f64) -> bool {
+        self.mejor(a, de).is_some_and(|vuelta| vuelta * razon > 1.0 + 1e-9)
+    }
+
     pub fn admitir(&mut self, regla: &Regla) -> Result<(), String> {
         let antes = self.0.len();
         for (de, a, r) in regla.cambios() {
-            if self.mejor(a, de).is_some_and(|vuelta| vuelta * r > 1.0 + 1e-9) {
+            if self.gana(de, a, r) {
                 self.0.truncate(antes);
                 return Err(format!("con las otras reglas, ir de {de} a {a} y volver daría recursos gratis"));
             }

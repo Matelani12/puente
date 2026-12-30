@@ -321,3 +321,11 @@ fn familia_que_no_vale() {
     let (hechas, notas) = calcular_de(&r, &objetos);
     assert!(hechas.is_empty() && notas.iter().any(|n| n.contains("más barato")), "{notas:?}");
 }
+
+#[test]
+fn el_cortapiedras_cuenta_para_el_precio() {
+    let v = json!({"type": "minecraft:stonecutting", "ingredient": "minecraft:copper_block", "result": {"id": "minecraft:cut_copper", "count": 4}});
+    assert!(leer_receta(&v).is_none());
+    let r = leer_coste(&v).unwrap();
+    assert_eq!((r.salida.as_str(), r.cantidad), ("minecraft:cut_copper", 4));
+}

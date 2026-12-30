@@ -1,15 +1,20 @@
 //! La pantalla del conversor, por el lado del servidor: qué se ve a cada lado, qué cambia, y las
 //! órdenes que llegan de ella. Todo se vuelve a comprobar aquí: la pantalla solo pide.
-use super::{Sitio, Todo, conversor, juego, leer, puro, puro::{Donde, Regla}, sumar, todo};
+use super::{Sitio, Todo, conversor, juego, leer, precio, puro, puro::{Donde, Regla}, sumar, todo};
 use crate::idioma::{de_jugador, decir};
 use crate::jei::textos::trocear;
 use mod_api::{GameMode, LevelRef, PayloadId, PlayerRef, Registrar, ServerHost, ToClient, ToServer, Wire};
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
-use std::sync::OnceLock;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// Más no se ven cómodos en un teléfono.
 const CANDIDATOS: usize = 60;
+/// Sugerencias a la vez, y por cada cosa de detrás.
+const SUGERENCIAS: usize = 6;
+const POR_COSA: usize = 3;
+/// Lo más de un líquido que se propone mover de una vez: un cubo.
+const CUBO: i64 = 1000;
 /// Como en un cofre: más lejos no se toca.
 const ALCANCE: f64 = 8.0;
 
@@ -105,9 +110,55 @@ fn vista(host: &mut dyn ServerHost, t: &Todo, en: bool, jugador: PlayerRef, (niv
     let edita = permiso(host, jugador);
     let mut v = json!({"reglas": reglas, "edita": edita});
     if edita {
-        v["dan"] = candidatos(host, t, en, de, None);
-        v["reciben"] = candidatos(host, t, en, a, Some(jugador));
+        let objetos = valores(t);
+        let puestas = || t.reglas.iter().filter_map(super::Puesta::en_marcha);
+        let precios = precio::por_reglas(puestas(), &objetos);
+        let mut lado = |sitio, lleva| candidatos(host, t, sitio, lleva, &|id, max| precio::valor(id, max, &objetos, &precios));
+        let (dan, reciben) = (lado(de, None), lado(a, Some(jugador)));
+        let ver = |cosas: &[(precio::Cosa, Option<i64>)], da: bool| -> Vec<Value> {
+            let uno = |(c, max): &(precio::Cosa, Option<i64>)| {
+                let vale = c.valor.map(|v| if da { v.da } else { v.recibe });
+                json!([cosa(t, en, &c.id), c.hay, max, vale, c.tope, c.valor.is_some_and(|v| v.aprox)])
+            };
+            cosas.iter().map(uno).collect()
+        };
+        v["dan"] = json!(ver(&dan, true));
+        v["reciben"] = json!(ver(&reciben, false));
+        let (dan, reciben): (Vec<_>, Vec<_>) = (dan.into_iter().map(|c| c.0).collect(), reciben.into_iter().map(|c| c.0).collect());
+        let cabe = precio::Cabe::con(puestas());
+        let mut probadas: BTreeMap<(String, bool), bool> = BTreeMap::new();
+        let mut salen: Vec<precio::Sugerencia> = Vec::new();
+        for s in precio::sugerir(&dan, &reciben) {
+            if salen.len() == SUGERENCIAS {
+                break;
+            }
+            if salen.iter().filter(|x| x.de == s.de).count() == POR_COSA || !cabe.cabe(&s) {
+                continue;
+            }
+            // Que de verdad se deje sacar y meter; lleno no cuenta como que no. Solo se prueba con lo
+            // del juego, y una vez cada cosa: a otro mod no se le pide nada por mirar.
+            let mut prueba = |id: &str, sitio: &Sitio, n: i64| {
+                let clave = (id.to_owned(), n < 0);
+                *probadas.entry(clave).or_insert_with(|| !juego::es_del_juego(id) || sumar(host, t, id, sitio, n, true).is_ok_and(|m| m != 0))
+            };
+            if prueba(&s.de, de, -1) && (reciben.iter().any(|c| c.id == s.a && c.hay > 0) || prueba(&s.a, a, 1)) {
+                salen.push(s);
+            }
+        }
+        v["sugiere"] = salen.iter().map(|s| json!({"de": cosa(t, en, &s.de), "a": cosa(t, en, &s.a), "da": s.da, "aprox": s.aprox})).collect();
     }
+    v
+}
+
+/// Lo que vale cada objeto, según las recetas. Se calcula una vez por cada recarga.
+fn valores(t: &Todo) -> Arc<BTreeMap<String, i64>> {
+    static HECHOS: Mutex<Option<(u64, Arc<BTreeMap<String, i64>>)>> = Mutex::new(None);
+    let mut hechos = HECHOS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, v)) = hechos.as_ref().filter(|(g, _)| *g == t.generacion) {
+        return v.clone();
+    }
+    let v = Arc::new(precio::objetos(&crate::auto::recetas_que_se_entienden(), &crate::auto::crudos()));
+    *hechos = Some((t.generacion, v.clone()));
     v
 }
 
@@ -118,7 +169,13 @@ fn cosa(t: &Todo, en: bool, id: &str) -> Value {
 }
 
 /// Lo que ese bloque tiene (o, para recibir, también lo que podría guardar de lo que lleva el jugador).
-fn candidatos(host: &mut dyn ServerHost, t: &Todo, en: bool, sitio: &Sitio, lleva: Option<PlayerRef>) -> Value {
+fn candidatos(
+    host: &mut dyn ServerHost,
+    t: &Todo,
+    sitio: &Sitio,
+    lleva: Option<PlayerRef>,
+    valor: &dyn Fn(&str, Option<i64>) -> Option<precio::Valor>,
+) -> Vec<(precio::Cosa, Option<i64>)> {
     let mut ids: Vec<String> = t.cantidades.iter().filter(|(_, c)| c.donde == Donde::Lugar).map(|(n, _)| n.clone()).collect();
     ids.extend(juego::contenido(host, sitio));
     if let Some(jugador) = lleva {
@@ -133,10 +190,20 @@ fn candidatos(host: &mut dyn ServerHost, t: &Todo, en: bool, sitio: &Sitio, llev
         if vistos.insert(id.clone())
             && let Ok(Some((hay, max))) = leer(host, t, &id, sitio)
         {
-            salen.push(json!([cosa(t, en, &id), hay, max]));
+            let tope = if let Some(o) = id.strip_prefix("objeto:") {
+                juego::monton(host, o)
+            } else if id.starts_with("fluido:") {
+                CUBO
+            } else {
+                max.unwrap_or(CUBO)
+            };
+            // Lo que no se amontona es una herramienta o algo único: no se le pone precio.
+            let arde = id.strip_prefix("objeto:").map_or(0, |o| juego::arde(host, o));
+            let valor = valor(&id, max).filter(|_| tope > 1).map(|v| v.con_fuego(arde));
+            salen.push((precio::Cosa { id, hay, valor, tope }, max));
         }
     }
-    json!(salen)
+    salen
 }
 
 fn atender(host: &mut dyn ServerHost, jugador: PlayerRef, v: &Value) {
