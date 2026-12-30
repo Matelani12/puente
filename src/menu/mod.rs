@@ -1,5 +1,6 @@
 //! Opciones → Mods → Puente: los mods puestos, con quién se une cada uno y un interruptor.
 //! Escribe el mismo archivo de excepciones que se puede editar a mano.
+pub mod conectar;
 pub mod conversor;
 pub mod jugador;
 pub mod puro;
@@ -191,11 +192,12 @@ pub fn parar() {
 #[derive(Clone, Debug, PartialEq)]
 enum Abajo {
     Jugador,
+    Conectar,
     Teclas,
     Listo,
 }
 
-/// Se llegó a la del jugador desde la lista: al terminar se vuelve a ella.
+/// Se llegó a la del jugador o a la de conectar desde la lista: al terminar se vuelve a ella.
 static DESDE_LISTA: AtomicBool = AtomicBool::new(false);
 
 /// Qué se está viendo: el dedo es de la que había al ponerlo.
@@ -203,15 +205,24 @@ static DESDE_LISTA: AtomicBool = AtomicBool::new(false);
 enum Vista {
     Lista,
     Jugador,
+    Conectar,
     Teclas,
 }
 
 fn vista() -> Vista {
-    // La del jugador puede llegar del servidor con cualquier otra delante.
-    if jugador::es_esta() { Vista::Jugador } else if teclas::es_esta() { Vista::Teclas } else { Vista::Lista }
+    // Las que manda el servidor pueden llegar con cualquier otra delante.
+    if jugador::es_esta() {
+        Vista::Jugador
+    } else if conectar::es_esta() {
+        Vista::Conectar
+    } else if teclas::es_esta() {
+        Vista::Teclas
+    } else {
+        Vista::Lista
+    }
 }
 
-/// La pantalla del menú: la lista de mods o, sin salir, las mecánicas del jugador. El juego no abre
+/// La pantalla del menú: la lista de mods o, sin salir, las demás. El juego no abre
 /// una pantalla del puente encima de otra, así que cambia ella misma.
 struct Raiz {
     zona: [f32; 4],
@@ -231,6 +242,7 @@ impl ScreenWidget for Raiz {
         self.abajo.limpiar();
         match vista() {
             Vista::Jugador => return jugador::con_panel(self.zona, |p| p.pintar(host, draw, mouse)),
+            Vista::Conectar => return conectar::con_panel(self.zona, |p| p.pintar(host, draw, mouse)),
             Vista::Teclas => return teclas::con_panel(host, self.zona, |p| p.pintar(host, draw, mouse)),
             Vista::Lista => {}
         }
@@ -239,12 +251,21 @@ impl ScreenWidget for Raiz {
         tactil::cabecera(draw, &tr(host, "puente.menu.titulo"), &tr(host, ayuda), tactil::GRIS);
         self.lista.pintar(host, draw, mouse);
         let [x, y, w, h] = self.zona;
-        let mut botones = vec![("puente.jugador.titulo", tactil::VERDE, Abajo::Jugador), ("puente.teclas.titulo", tactil::VERDE, Abajo::Teclas), ("gui.done", tactil::PIEDRA, Abajo::Listo)];
+        let mut botones = vec![("puente.jugador.titulo", tactil::VERDE, Abajo::Jugador), ("puente.conectar.titulo", tactil::VERDE, Abajo::Conectar), ("puente.teclas.titulo", tactil::VERDE, Abajo::Teclas), ("gui.done", tactil::PIEDRA, Abajo::Listo)];
         // Las mecánicas se leen del mundo: sin mundo no hay nada que enseñar.
-        botones.retain(|(.., que)| *que != Abajo::Jugador || host.local_player().is_some());
+        botones.retain(|(.., que)| !matches!(que, Abajo::Jugador | Abajo::Conectar) || host.local_player().is_some());
         // Cada uno, lo que pide su texto y una parte igual de lo que sobra.
-        let textos: Vec<(String, f32)> = botones.iter().map(|(t, ..)| tr(host, t)).map(|t| (t.clone(), draw.text_width(&t))).collect();
-        let sobra = (w - 6.0 * (textos.len() - 1) as f32 - textos.iter().map(|(_, a)| a).sum::<f32>()) / textos.len() as f32;
+        let mut medir = |cortos: bool| {
+            let clave = |t: &str| if cortos { t.replace(".titulo", ".corto") } else { t.to_owned() };
+            let textos: Vec<(String, f32)> = botones.iter().map(|(t, ..)| tr(host, &clave(t))).map(|t| (t.clone(), draw.text_width(&t))).collect();
+            let sobra = (w - 6.0 * (textos.len() - 1) as f32 - textos.iter().map(|(_, a)| a).sum::<f32>()) / textos.len() as f32;
+            (textos, sobra)
+        };
+        let (mut textos, mut sobra) = medir(false);
+        // En una pantalla estrecha, nombres cortos.
+        if sobra < 6.0 {
+            (textos, sobra) = medir(true);
+        }
         let mut bx = x;
         for ((_, color, que), (texto, ancho)) in botones.into_iter().zip(&textos) {
             self.abajo.boton(draw, [bx, y + h - 20.0, ancho + sobra, 20.0], texto, color, mouse, que);
@@ -256,6 +277,7 @@ impl ScreenWidget for Raiz {
         self.dedo_en = vista();
         match self.dedo_en {
             Vista::Jugador => return jugador::con_panel(self.zona, |p| p.pulsar(mouse, button)),
+            Vista::Conectar => return conectar::con_panel(self.zona, |p| p.pulsar(mouse, button)),
             Vista::Teclas => return teclas::con_panel(host, self.zona, |p| p.pulsar(mouse, button)),
             Vista::Lista => {}
         }
@@ -267,6 +289,7 @@ impl ScreenWidget for Raiz {
     fn mouse_dragged(&mut self, host: &mut dyn ClientHost, _: [f32; 2], _: i32, delta: [f32; 2], _: u32) -> bool {
         match self.dedo_en {
             Vista::Jugador => return jugador::con_panel(self.zona, |p| p.arrastrar(delta)),
+            Vista::Conectar => return conectar::con_panel(self.zona, |p| p.arrastrar(delta)),
             Vista::Teclas => return teclas::con_panel(host, self.zona, |p| p.arrastrar(delta)),
             Vista::Lista => {}
         }
@@ -282,22 +305,25 @@ impl ScreenWidget for Raiz {
             }
             return mio;
         }
-        if self.dedo_en == Vista::Jugador {
-            let (mio, cierra) = jugador::con_panel(self.zona, |p| p.soltar(host));
+        if matches!(self.dedo_en, Vista::Jugador | Vista::Conectar) {
+            let del_jugador = self.dedo_en == Vista::Jugador;
+            let (mio, cierra) = if del_jugador { jugador::con_panel(self.zona, |p| p.soltar(host)) } else { conectar::con_panel(self.zona, |p| p.soltar(host)) };
             if cierra {
                 jugador::cerrar();
+                conectar::cerrar();
                 if !DESDE_LISTA.load(Ordering::Relaxed) {
                     host.mod_screen_close(YO);
                 }
             }
             return mio;
         }
-        // Si la pantalla del jugador llegó con el dedo puesto, ese toque ya no es de la lista.
+        // Si otra pantalla llegó con el dedo puesto, ese toque ya no es de la lista.
         let fue_lista = vista() == Vista::Lista && self.lista.soltar(host);
         let (mio, que) = self.abajo.soltar(host);
         match que {
             Some(Abajo::Teclas) => teclas::abrir(),
             Some(Abajo::Listo) => host.mod_screen_close(YO),
+            Some(Abajo::Conectar) if !conectar::pedir_abrir(host) => self.lista.aviso = Some(tr(host, "puente.jugador.sin_puente")),
             Some(Abajo::Jugador) if !jugador::pedir_abrir(host) => self.lista.aviso = Some(tr(host, "puente.jugador.sin_puente")),
             _ => {}
         }
@@ -307,6 +333,7 @@ impl ScreenWidget for Raiz {
     fn mouse_scrolled(&mut self, host: &mut dyn ClientHost, mouse: [f32; 2], scroll: [f64; 2], _: u32) -> bool {
         match vista() {
             Vista::Jugador => return jugador::con_panel(self.zona, |p| p.rueda(mouse, scroll[1])),
+            Vista::Conectar => return conectar::con_panel(self.zona, |p| p.rueda(mouse, scroll[1])),
             Vista::Teclas => return teclas::con_panel(host, self.zona, |p| p.rueda(mouse, scroll[1])),
             Vista::Lista => {}
         }
@@ -406,6 +433,7 @@ pub fn cerrar(host: &dyn ClientHost, de_puente: bool) {
     if de_puente {
         conversor::cerrar();
         jugador::cerrar();
+        conectar::cerrar();
         teclas::cerrar();
         DESDE_LISTA.store(false, Ordering::Relaxed);
     }

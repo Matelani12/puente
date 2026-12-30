@@ -77,6 +77,7 @@ impl Hooks for Puente {
         formas::conversor::registrar(r);
         formas::panel::registrar(r);
         formas::jugador::registrar(r);
+        formas::conectar::registrar(r);
         menu::registrar(r);
     }
 
@@ -120,6 +121,7 @@ impl Hooks for Puente {
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut mod_api::ClientTickPostEvent) {
         menu::conversor::turno(host);
         menu::jugador::turno(host);
+        menu::conectar::turno(host);
     }
 
     fn screen_init_post(&self, host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {
@@ -223,6 +225,20 @@ impl Hooks for Puente {
             }));
         }
         // Como `/data`: ver y cambiar lo que guarda un bloque pide permiso de trucos.
+        for uso in ["puente conecta", "puente connect"] {
+            event.commands.push(Command::op(uso, 2).executes(|host: &mut dyn ServerHost, source: &CommandSource, _| {
+                let CommandSource::Player { player, .. } = source else {
+                    decir(host, source, vec!["Esa orden la tiene que dar un jugador".to_owned()]);
+                    return Ok(1);
+                };
+                // Sin la pantalla (un puente más viejo), se cuenta en el chat.
+                if !formas::conectar::abrir(host, *player) {
+                    let lineas = formas::mirar::mira(host, *player).unwrap_or_else(|e| vec![e]);
+                    decir(host, source, lineas);
+                }
+                Ok(1)
+            }));
+        }
         type Mira = fn(&mut dyn ServerHost, PlayerRef, &str) -> Result<Vec<String>, String>;
         let mirar: [(&str, Mira); 6] = [
             ("puente mira", |host, jugador, _| formas::mirar::mira(host, jugador)),

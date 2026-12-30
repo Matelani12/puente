@@ -66,7 +66,17 @@ Muchos bloques guardan un número: agua, calor, combustible… Un **adaptador** 
 `max` es lo que cabe. Si el bloque no guarda el número cuando está vacío, añade `"si_falta": 0`. Un número dentro de otro
 va con punto: `"Tanque.Nivel"`. Si el otro mod vuelve a poner su número, el adaptador se apaga solo y `/puente` lo dice.
 
-El jugador puede hacer lo mismo sin archivos (hace falta ser operador), mirando el bloque:
+Vale también para lo que lleva el jugador. En vez de `bloques`, pon de dónde sale:
+
+- `"de": "marcador"`: un marcador de `/scoreboard`; `dato` es su nombre. `{"nombre": "Maná", "de": "marcador", "dato": "mana", "max": 100}`
+- `"de": "jugador"`: los datos sueltos que muchos mods dejan en cada jugador (`NeoForgeData`).
+
+El jugador puede hacerlo todo **tocando** (con los trucos activados): Opciones → Mods → Puente → Config → «Conectar datos», o
+`/puente conecta`. Sale lo que guarda el bloque que miras y lo que llevas tú. Usa la cosa y vuelve a abrirla: lo que cambió sale
+arriba, en amarillo. Tócalo, elige un nombre y cuánto cabe, y ya sale en el conversor o en las mecánicas del jugador.
+Un mod que solo lleva sus números por dentro (sin marcador ni datos a la vista) no se puede leer: ese tiene que hablar con el puente (parte 2).
+
+También puede hacerlo con órdenes (hace falta ser operador), mirando el bloque:
 `/puente adapta Water agua 1000` crea `mio:agua`, y `/puente desadapta agua` lo quita.
 
 ## 5. La pantalla del conversor

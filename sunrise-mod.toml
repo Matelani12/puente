@@ -1,6 +1,6 @@
 id = "puente"
 name = "Puente"
-version = "0.15.0"
+version = "0.16.0"
 description = "Connects mods with different mechanics, even if they have never heard of each other. Conecta mods con mecánicas distintas."
 capabilities = ["registries"]
 authors = ["Matelani12"]

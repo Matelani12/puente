@@ -2,6 +2,7 @@
 //! (cantidades, sucesos, valores) y hace lo que mandan las reglas escritas en datos.
 //! Habla con los mods solo por la puerta. No conoce a ninguno (ver CONTRATO.md).
 mod adaptador;
+pub mod conectar;
 pub mod conversor;
 pub mod juego;
 pub mod jugador;
@@ -76,6 +77,13 @@ pub fn parar() {
     *guardado() = None;
     adaptador::olvidar();
     mirar::olvidar();
+    conectar::olvidar();
+}
+
+/// Cambió un archivo del usuario: se vuelve a leer todo.
+fn releer() {
+    *guardado() = None;
+    adaptador::olvidar();
 }
 
 /// Dónde se lee o se suma: un jugador, un sitio del mundo, o los dos.
@@ -197,7 +205,7 @@ impl Todo {
                     continue;
                 }
             };
-            if c.adaptador.iter().flat_map(|a| &a.bloques).any(|b| nucleo::mod_apagado(mod_de(b))) {
+            if c.adaptador.iter().flat_map(|a| a.bloques()).any(|b| nucleo::mod_apagado(mod_de(b))) {
                 continue;
             }
             // Con dos nombres, el mismo dato burlaría la cuenta de las vueltas.
@@ -585,8 +593,10 @@ pub fn parejas(p: &mut Parejas) {
     for r in t.reglas.iter().filter_map(Puesta::en_marcha) {
         let (cantidades, suceso, valores) = r.necesita();
         let dueno = |q: &str| match t.cantidades.get(q).and_then(|c| c.adaptador.as_ref()) {
-            Some(a) => a.bloques.iter().map(|b| mod_de(b).to_owned()).collect(),
-            None => vec![mod_de(q).to_owned()],
+            Some(a) if !a.bloques().is_empty() => a.bloques().iter().map(|b| mod_de(b).to_owned()).collect(),
+            // De un jugador: no se sabe qué mod dejó ahí ese número.
+            Some(_) if q.starts_with("mio:") => Vec::new(),
+            _ => vec![mod_de(q).to_owned()],
         };
         let mods: Vec<String> = cantidades.into_iter().chain(suceso).chain(valores).flat_map(dueno).collect();
         unir(p, mods.iter().map(String::as_str));

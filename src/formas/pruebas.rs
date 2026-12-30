@@ -326,16 +326,49 @@ fn adaptadores_del_jugador() {
     for malo in ["", "Water", "Water agua cero", "Water agua 0", "Water água", "a b c d"] {
         assert!(leer_adapta(malo).is_err(), "{malo}");
     }
-    let uno = con_adaptador(None, "mio:agua_fria", "m:olla", "Water", Some(9)).unwrap();
+    let olla = Origen::Bloques(vec!["m:olla".to_owned()]);
+    let uno = con_adaptador(None, "mio:agua_fria", None, &olla, "Water", Some(9)).unwrap();
     let c = leer_adaptador(&adaptadores_del_usuario(Some(&uno)).unwrap()["mio:agua_fria"].to_string()).unwrap();
     assert_eq!(c.titulo, "Agua fria");
-    assert!(con_adaptador(Some(&uno), "mio:agua_fria", "m:olla", "x", None).is_err());
-    assert!(con_adaptador(Some("no"), "mio:a", "m:olla", "x", None).is_err()); // un archivo roto no se pisa
-    let dos = con_adaptador(Some(&uno), "mio:otra", "m:olla", "Water", None).unwrap();
+    assert!(con_adaptador(Some(&uno), "mio:agua_fria", None, &olla, "x", None).is_err());
+    assert!(con_adaptador(Some("no"), "mio:a", None, &olla, "x", None).is_err()); // un archivo roto no se pisa
+    let dos = con_adaptador(Some(&uno), "mio:otra", None, &olla, "Water", None).unwrap();
     let a = |t: &str, n: &str| leer_adaptador(&adaptadores_del_usuario(Some(t)).unwrap()[n].to_string()).unwrap().adaptador.unwrap();
     assert!(a(&dos, "mio:otra").choca(&a(&dos, "mio:agua_fria")));
     assert!(sin_adaptador(Some(&uno), "mio:x").is_err());
     assert_eq!(sin_adaptador(Some(&uno), "mio:agua_fria").unwrap(), "{}");
+}
+
+#[test]
+fn adaptadores_de_lo_que_lleva_el_jugador() {
+    let uno = con_adaptador(None, "mio:mana", Some("Maná"), &Origen::Jugador, "Magia.mana", Some(200)).unwrap();
+    let dos = con_adaptador(Some(&uno), "mio:sed", Some("Sed"), &Origen::Marcador, "a.sed", None).unwrap();
+    let todos = adaptadores_del_usuario(Some(&dos)).unwrap();
+    let c = |n: &str| leer_adaptador(&todos[n].to_string()).unwrap();
+    let (mana, sed) = (c("mio:mana"), c("mio:sed"));
+    assert_eq!((mana.titulo.as_str(), mana.donde, sed.donde), ("Maná", Donde::Jugador, Donde::Jugador));
+    let (mana, sed) = (mana.adaptador.unwrap(), sed.adaptador.unwrap());
+    assert_eq!((mana.dato.len(), sed.dato.len(), sed.camino().as_str()), (2, 1, "a.sed"));
+    assert!(mana.choca(&mana) && !mana.choca(&sed) && !sed.choca(&Adaptador { de: Origen::Jugador, ..sed.clone() }));
+    assert!(leer_adaptador(r#"{"nombre": "X", "de": "vaca", "dato": "a"}"#).is_err());
+
+    let libre = |t| nombre_libre(Some(&dos), t).unwrap();
+    assert_eq!(libre("Maná"), ("mio:mana_2".to_owned(), "Maná 2".to_owned()));
+    assert_eq!(libre("Presión alta!").0, "mio:presion_alta");
+    assert_eq!(libre("魔力").0, "mio:dato");
+    assert!(nombre_libre(Some("no"), "x").is_err());
+}
+
+#[test]
+fn nombres_y_topes_que_se_adivinan() {
+    for (dato, sale) in [("manaPoints", "Mana points"), ("mod:cosas.HeatLevel2", "Heat level2"), ("XP", "Xp"), ("a_b-c", "A b c"), ("mod:", "Mod"), ("ts.mana", "Mana")] {
+        assert_eq!(titulo_del_dato(dato), sale);
+    }
+    let n = numeros_de("{Mana: 5, MaxMana: 80, MaxHeat: 9, Heat: 3, Otro: 1, g: {agua: 4, capacidad: 16}, h: {a: 9, max: 5}}");
+    let max = |d: &str| maximo_del_dato(d, &n);
+    assert_eq!((max("Mana"), max("Heat"), max("g.agua")), (Some(80), Some(9), Some(16)));
+    // Con dos topes y ninguno suyo, o uno menor que lo que ya hay, no se adivina.
+    assert_eq!((max("Otro"), max("h.a"), max("MaxMana"), max("nada")), (None, None, None, None));
 }
 
 #[test]

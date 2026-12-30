@@ -332,6 +332,9 @@ el registro del juego no se traducen. Órdenes en inglés: `why`, `mechanics`, `
 
     {"nombre": "Agua", "bloques": ["mod:bloque"], "dato": "a.b", "max": 1000, "si_falta": 0}
 
+- Desde la 0.16.0, en lugar de `bloques`: `"de": "jugador"` (los datos sueltos de cada jugador, `NeoForgeData`; `dato` es el camino)
+  o `"de": "marcador"` (un objetivo de `/scoreboard`; `dato` es su nombre entero). La cantidad es entonces de un jugador.
+  Los marcadores que lleva el juego (`health`, `food`, `xp`…) solo se leen.
 - `dato` es el camino dentro de los datos del bloque. `si_falta` es opcional: sin él, un bloque sin ese dato no cuenta.
 - Dos adaptadores no pueden usar el mismo dato del mismo bloque: el segundo se rechaza. Así una regla no da recursos gratis.
 - Los del jugador están en `sunrise-mods/puente-adaptadores.json` y se llaman `mio:<x>`.

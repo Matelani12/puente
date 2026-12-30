@@ -36,10 +36,21 @@ pub struct Cantidad {
     pub adaptador: Option<Adaptador>,
 }
 
-/// En qué dato guardado de un bloque está una cantidad.
+/// Quién guarda el número de un adaptador.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Origen {
+    /// Uno de estos bloques.
+    Bloques(Vec<String>),
+    /// Los datos sueltos que los mods dejan en cada jugador.
+    Jugador,
+    /// Un marcador (`/scoreboard`); su nombre es el dato.
+    Marcador,
+}
+
+/// En qué dato guardado de un bloque o de un jugador está una cantidad.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Adaptador {
-    pub bloques: Vec<String>,
+    pub de: Origen,
     /// Nombres de dentro afuera: `a.b` es `b` dentro de `a`.
     pub dato: Vec<String>,
     pub max: Option<i64>,
@@ -48,9 +59,22 @@ pub struct Adaptador {
 }
 
 impl Adaptador {
-    /// El mismo dato de un mismo bloque.
+    pub fn bloques(&self) -> &[String] {
+        if let Origen::Bloques(b) = &self.de { b } else { &[] }
+    }
+
+    /// El mismo dato de un mismo dueño.
     pub fn choca(&self, otro: &Adaptador) -> bool {
-        self.dato == otro.dato && self.bloques.iter().any(|b| otro.bloques.contains(b))
+        let mismo = match &self.de {
+            Origen::Bloques(b) => b.iter().any(|b| otro.bloques().contains(b)),
+            de => *de == otro.de,
+        };
+        mismo && self.dato == otro.dato
+    }
+
+    /// El dato, como se escribe en el archivo.
+    pub fn camino(&self) -> String {
+        self.dato.join(".")
     }
 
     /// Lo que de verdad se puede sumar o quitar. Quien ya pasaba del máximo no pierde al sumarle.
@@ -70,6 +94,10 @@ pub struct Numero {
 impl Numero {
     pub fn entero(n: i64) -> Numero {
         Numero { valor: n as f64, tipo: None }
+    }
+
+    pub fn con_tipo(valor: f64, tipo: Option<char>) -> Numero {
+        Numero { valor, tipo }
     }
 
     pub fn leer(t: &str) -> Option<Numero> {
@@ -236,14 +264,18 @@ pub fn adaptadores_del_usuario(t: Option<&str>) -> Result<Map<String, Value>, St
     }
 }
 
-pub fn con_adaptador(t: Option<&str>, nombre: &str, bloque: &str, dato: &str, max: Option<i64>) -> Result<String, String> {
+pub fn con_adaptador(t: Option<&str>, nombre: &str, titulo: Option<&str>, de: &Origen, dato: &str, max: Option<i64>) -> Result<String, String> {
     let mut todos = adaptadores_del_usuario(t)?;
     if todos.contains_key(nombre) {
         return Err(format!("ya tienes un {nombre}: elige otro nombre, o quítalo con /puente desadapta"));
     }
-    let titulo = nombre.trim_start_matches("mio:").replace('_', " ");
-    let titulo: String = titulo.chars().take(1).flat_map(char::to_uppercase).chain(titulo.chars().skip(1)).collect();
-    let mut v = json!({"nombre": titulo, "bloques": [bloque], "dato": dato});
+    let titulo = titulo.map_or_else(|| con_mayuscula(&nombre.trim_start_matches("mio:").replace('_', " ")), str::to_owned);
+    let mut v = json!({"nombre": titulo, "dato": dato});
+    match de {
+        Origen::Bloques(b) => v["bloques"] = json!(b),
+        Origen::Jugador => v["de"] = json!("jugador"),
+        Origen::Marcador => v["de"] = json!("marcador"),
+    }
     if let Some(m) = max {
         v["max"] = json!(m);
     }
@@ -252,36 +284,115 @@ pub fn con_adaptador(t: Option<&str>, nombre: &str, bloque: &str, dato: &str, ma
     serde_json::to_string_pretty(&todos).map_err(|e| e.to_string())
 }
 
+fn con_mayuscula(t: &str) -> String {
+    t.chars().take(1).flat_map(char::to_uppercase).chain(t.chars().skip(1)).collect()
+}
+
+/// Lo más largo que se ve bien en un botón.
+const TITULO: usize = 24;
+
+/// «Maná» → `mio:mana` y, si ya está cogido, `mio:mana_2` con el título «Maná 2».
+pub fn nombre_libre(t: Option<&str>, titulo: &str) -> Result<(String, String), String> {
+    let todos = adaptadores_del_usuario(t)?;
+    let titulo: String = titulo.chars().filter(|c| !c.is_control()).take(TITULO).collect();
+    let sin_acento = |c: char| match c {
+        'á' => 'a',
+        'é' => 'e',
+        'í' => 'i',
+        'ó' => 'o',
+        'ú' | 'ü' => 'u',
+        'ñ' => 'n',
+        c => c,
+    };
+    let id: String = titulo.to_lowercase().chars().map(sin_acento).map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+    let id = match id.trim_matches('_') {
+        "" => "dato",
+        id => id,
+    };
+    let con = |n: usize| if n == 1 { (format!("mio:{id}"), titulo.trim().to_owned()) } else { (format!("mio:{id}_{n}"), format!("{} {n}", titulo.trim())) };
+    (1..1000).map(con).find(|(nombre, _)| !todos.contains_key(nombre)).ok_or_else(|| format!("ya tienes un {id}"))
+}
+
+/// Un nombre que se lee, sacado del dato: `x.manaPoints` → «Mana points».
+pub fn titulo_del_dato(dato: &str) -> String {
+    let ultimo = dato.rsplit(['.', ':', '/']).find(|p| !p.is_empty()).unwrap_or(dato);
+    let mut sale = String::new();
+    let mut antes_minuscula = false;
+    for c in ultimo.chars() {
+        if !c.is_alphanumeric() {
+            sale.push(' ');
+        } else {
+            if c.is_uppercase() && antes_minuscula {
+                sale.push(' ');
+            }
+            sale.extend(c.to_lowercase());
+        }
+        antes_minuscula = c.is_lowercase() || c.is_ascii_digit();
+    }
+    con_mayuscula(&sale.split_whitespace().collect::<Vec<_>>().join(" ")).chars().take(TITULO).collect()
+}
+
+/// El tope de un dato, si el mod guarda otro al lado que lo dice (`Mana` y `MaxMana`).
+pub fn maximo_del_dato(dato: &str, numeros: &BTreeMap<String, Numero>) -> Option<i64> {
+    let partes = |d: &str| d.rsplit_once('.').map_or_else(|| (String::new(), d.to_lowercase()), |(a, b)| (a.to_owned(), b.to_lowercase()));
+    let es_tope = |n: &str| ["max", "cap", "tope", "limit"].iter().any(|x| n.contains(x));
+    let (grupo, nombre) = partes(dato);
+    let hay = numeros.get(dato)?.valor;
+    if es_tope(&nombre) {
+        return None;
+    }
+    let topes: Vec<(String, i64)> = numeros
+        .iter()
+        .map(|(d, n)| (partes(d), n.valor))
+        .filter(|((g, n), v)| *g == grupo && es_tope(n) && *v >= hay && (1.0..=TOPE as f64).contains(v))
+        .map(|((_, n), v)| (n, v as i64))
+        .collect();
+    let suyo = topes.iter().find(|(n, _)| n.contains(&nombre));
+    suyo.or(if topes.len() == 1 { topes.first() } else { None }).map(|(_, v)| *v)
+}
+
 pub fn sin_adaptador(t: Option<&str>, nombre: &str) -> Result<String, String> {
     let mut todos = adaptadores_del_usuario(t)?;
     todos.remove(nombre).ok_or_else(|| format!("no tienes ningún {nombre}"))?;
     serde_json::to_string_pretty(&todos).map_err(|e| e.to_string())
 }
 
-/// Si un bloque se quedó con lo que se le puso, visto uno y dos turnos después. Lo que cambie
+/// Si algo se quedó con lo que se le puso, visto uno y dos turnos después. Lo que cambie
 /// él solo cada turno (`ahora - visto`) no cuenta.
 pub fn hizo_caso(antes: f64, puesto: f64, visto: f64, ahora: f64) -> bool {
     let sin_lo_suyo = visto - (ahora - visto);
     antes == puesto || (sin_lo_suyo - puesto).abs() < (sin_lo_suyo - antes).abs()
 }
 
-/// `{"nombre": "Calor", "bloques": ["mod:horno"], "dato": "Calor", "max": 200}`.
+/// `{"nombre": "Calor", "bloques": ["mod:horno"], "dato": "Calor", "max": 200}`, o con
+/// `"de": "jugador"` o `"de": "marcador"` en lugar de los bloques.
 pub fn leer_adaptador(t: &str) -> Result<Cantidad, String> {
     let v: Value = serde_json::from_str(t).map_err(|e| e.to_string())?;
     let entero = |campo: &str| match v.get(campo) {
         None => Ok(None),
         Some(n) => n.as_i64().filter(|n| (0..=TOPE).contains(n)).map(Some).ok_or_else(|| format!("«{campo}» debe ser un número entero, 0 o más")),
     };
-    let bloques: Vec<String> = v["bloques"].as_array().into_iter().flatten().filter_map(|b| b.as_str().map(str::to_owned)).collect();
-    if bloques.is_empty() || bloques.iter().any(|b| !b.contains(':')) {
-        return Err("«bloques» debe ser una lista de ids".to_owned());
-    }
-    let dato: Vec<String> = texto(&v, "dato")?.split('.').map(str::to_owned).collect();
+    let de = match v.get("de").map(|d| d.as_str().unwrap_or_default()) {
+        Some("jugador") => Origen::Jugador,
+        Some("marcador") => Origen::Marcador,
+        Some(_) => return Err("«de» solo puede ser «jugador» o «marcador»".to_owned()),
+        None => {
+            let bloques: Vec<String> = v["bloques"].as_array().into_iter().flatten().filter_map(|b| b.as_str().map(str::to_owned)).collect();
+            if bloques.is_empty() || bloques.iter().any(|b| !b.contains(':')) {
+                return Err("«bloques» debe ser una lista de ids".to_owned());
+            }
+            Origen::Bloques(bloques)
+        }
+    };
+    let dato = texto(&v, "dato")?;
+    // Un marcador se llama como quiera, también con puntos.
+    let dato: Vec<String> = if de == Origen::Marcador { vec![dato] } else { dato.split('.').map(str::to_owned).collect() };
     if dato.iter().any(|n| n.is_empty() || n.contains(['"', '\\']) || n.chars().any(char::is_control)) {
         return Err("«dato» tiene un nombre que no vale".to_owned());
     }
-    let adaptador = Adaptador { bloques, dato, max: entero("max")?, si_falta: entero("si_falta")? };
-    Ok(Cantidad { titulo: texto(&v, "nombre")?, recurso: true, donde: Donde::Lugar, servicio: String::new(), adaptador: Some(adaptador) })
+    let donde = if matches!(de, Origen::Bloques(_)) { Donde::Lugar } else { Donde::Jugador };
+    let adaptador = Adaptador { de, dato, max: entero("max")?, si_falta: entero("si_falta")? };
+    Ok(Cantidad { titulo: texto(&v, "nombre")?, recurso: true, donde, servicio: String::new(), adaptador: Some(adaptador) })
 }
 
 fn texto(v: &Value, campo: &str) -> Result<String, String> {

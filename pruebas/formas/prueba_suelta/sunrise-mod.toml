@@ -1,0 +1,11 @@
+id = "prueba_suelta"
+name = "Prueba: suelta"
+version = "1.0.0"
+description = "Mod que no conoce el puente y guarda datos en el jugador, para probar la pantalla de conectar. CC0."
+license = "CC0-1.0"
+authors = []
+side = "both"
+
+[native]
+game = "26.3"
+sunrise = "e8f7d1528fd3384287110e52b62f770e0bae0df6"

@@ -79,7 +79,17 @@ Many blocks store a number: water, heat, fuel… An **adapter** turns it into an
 If the block does not store the number while empty, add `"si_falta": 0` (value when missing). A number inside another uses
 a dot: `"Tank.Level"`. If the other mod keeps putting its own number back, the adapter turns itself off and `/puente` says so.
 
-Players can do the same without files (operators only) while looking at the block: `/puente adapt Water water 1000` creates
+It also works for what the player carries. Instead of `bloques`, say where it comes from:
+
+- `"de": "marcador"`: a `/scoreboard` objective; `dato` is its name. `{"nombre": "Mana", "de": "marcador", "dato": "mana", "max": 100}`
+- `"de": "jugador"`: the loose data many mods leave on each player (`NeoForgeData`).
+
+Players can do all of it **by tapping** (with cheats on): Options → Mods → Puente → Config → “Connect data”, or `/puente connect`.
+It shows what the block you look at stores and what you carry. Use the thing and open it again: what changed is on top, in yellow.
+Tap it, pick a name and how much fits, and it shows up in the converter or in the player mechanics.
+A mod that only keeps its numbers inside itself (no objective, no visible data) cannot be read: that one has to talk to Puente (part 2).
+
+Players can also do it with commands (operators only) while looking at the block: `/puente adapt Water water 1000` creates
 `mio:water`, and `/puente unadapt water` removes it.
 
 ## 5. The converter screen

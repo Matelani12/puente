@@ -60,7 +60,27 @@ const FRASES: &[(&str, &str)] = &[
     ("Para eso hace falta tener los trucos activados", "That needs cheats turned on"),
     ("esa regla está apagada en tus archivos", "that rule is turned off in your files"),
     ("no se pudo guardar en el conversor", "could not save in the converter"),
+    // La pantalla de conectar datos
+    ("Hecho: ya sale en el conversor", "Done: it now shows in the converter"),
+    ("Hecho: ya sale en las mecánicas del jugador", "Done: it now shows in Player mechanics"),
+    ("Ese dato ya no está: mira otra vez la cosa", "That value is gone: look at the thing again"),
+    ("Ese mod está apagado en el menú del puente", "That mod is turned off in the Puente menu"),
+    ("Quitado", "Removed"),
+    ("Maná", "Mana"),
+    ("Calor", "Heat"),
+    ("Frío", "Cold"),
+    ("Agua", "Water"),
+    ("Combustible", "Fuel"),
+    ("Presión", "Pressure"),
+    ("Progreso", "Progress"),
+    ("Carga", "Charge"),
+    ("Sed", "Thirst"),
+    ("Cansancio", "Tiredness"),
+    ("Potencia", "Power"),
+    ("Puntos", "Points"),
     // Adaptadores
+    ("«de» solo puede ser «jugador» o «marcador»", "«de» can only be «jugador» or «marcador»"),
+    ("ya tienes un {}", "you already have a {}"),
     ("adaptador {} apagado: su mod no hace caso a los cambios", "adapter {} turned off: its mod ignores the changes"),
     ("adaptador {}: {}", "adapter {}: {}"),
     ("ese dato ya es {}: usa ese nombre", "that value is already {}: use that name"),
@@ -384,7 +404,7 @@ mod tests {
         let aqui = std::path::Path::new(file!()).parent().unwrap();
         let mut faltan = Vec::new();
         let mut vistos = 0;
-        for archivo in ["lib", "material", "nucleo/mod", "nucleo/puro", "auto/mod", "auto/puro", "auto/varias", "formas/mod", "formas/puro", "formas/juego", "formas/conversor", "formas/panel", "jei/mod", "jei/datos", "jei/conexiones"] {
+        for archivo in ["lib", "material", "nucleo/mod", "nucleo/puro", "auto/mod", "auto/puro", "auto/varias", "formas/mod", "formas/puro", "formas/juego", "formas/conversor", "formas/panel", "formas/jugador", "formas/conectar", "formas/mirar", "jei/mod", "jei/datos", "jei/conexiones"] {
             let codigo = std::fs::read_to_string(aqui.join(format!("{archivo}.rs"))).unwrap();
             for (n, linea) in codigo.lines().enumerate().take_while(|(_, l)| !l.starts_with("#[cfg(test)]")) {
                 if linea.trim_start().starts_with("//") || ["log::", "segun!", "Command::", "[(\"puente"].iter().any(|x| linea.contains(x)) {

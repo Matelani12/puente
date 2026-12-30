@@ -2,7 +2,7 @@
 //! bloque que se mira, y darle nombre a uno.
 use super::{Todo, adaptador, puro, todo};
 use mod_api::{LevelRef, PlayerRef, ServerHost};
-use puro::Numero;
+use puro::{Adaptador, Numero, Origen};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -23,26 +23,39 @@ pub fn archivo(host: &dyn ServerHost) -> PathBuf {
     host.instance_dir().join("sunrise-mods").join("puente-adaptadores.json")
 }
 
-struct Mirado {
-    nivel: LevelRef,
-    pos: [i32; 3],
-    bloque: String,
-    numeros: Vistos,
+pub struct Mirado {
+    pub nivel: LevelRef,
+    pub pos: [i32; 3],
+    pub bloque: String,
+    pub numeros: Vistos,
 }
 
-fn mirado(host: &mut dyn ServerHost, jugador: PlayerRef) -> Result<Mirado, String> {
+impl Mirado {
+    pub fn origen(&self) -> Origen {
+        Origen::Bloques(vec![self.bloque.clone()])
+    }
+}
+
+/// El bloque que tiene delante.
+pub fn apuntado(host: &mut dyn ServerHost, jugador: PlayerRef) -> Option<(LevelRef, [i32; 3], String)> {
     let e = jugador.entity();
-    let hit = e.pick(host, LEJOS, false).filter(|h| !h.miss).ok_or("Mira un bloque de cerca y repite la orden")?;
-    let (nivel, pos) = (e.level(host).ok_or("Mira un bloque de cerca y repite la orden")?, hit.block);
+    let pos = e.pick(host, LEJOS, false).filter(|h| !h.miss)?.block;
+    let nivel = e.level(host)?;
     let bloque = nivel.block_state(host, pos).and_then(|s| s.block().id(host).map(str::to_owned)).unwrap_or_default();
+    Some((nivel, pos, bloque))
+}
+
+pub fn mirado(host: &mut dyn ServerHost, jugador: PlayerRef) -> Result<Mirado, String> {
+    let (nivel, pos, bloque) = apuntado(host, jugador).ok_or("Mira un bloque de cerca y repite la orden")?;
     let texto = adaptador::todo_lo_que_guarda(host, (nivel, pos)).ok_or_else(|| format!("{bloque} no guarda datos"))?;
     Ok(Mirado { nivel, pos, bloque, numeros: puro::numeros_de(&texto) })
 }
 
 /// La cantidad que ya sale de ese dato.
-fn ya_es<'a>(t: &'a Todo, bloque: &str, dato: &str) -> Option<&'a str> {
-    let camino: Vec<&str> = dato.split('.').collect();
-    let es = |a: &puro::Adaptador| a.dato == camino && a.bloques.iter().any(|b| b == bloque);
+pub fn ya_es<'a>(t: &'a Todo, de: &Origen, dato: &str) -> Option<&'a str> {
+    let dato = if *de == Origen::Marcador { vec![dato.to_owned()] } else { dato.split('.').map(str::to_owned).collect() };
+    let este = Adaptador { de: de.clone(), dato, max: None, si_falta: None };
+    let es = |a: &Adaptador| a.choca(&este);
     t.cantidades.iter().find(|(_, c)| c.adaptador.as_ref().is_some_and(es)).map(|(n, _)| n.as_str())
 }
 
@@ -57,7 +70,7 @@ pub fn mira(host: &mut dyn ServerHost, jugador: PlayerRef) -> Result<Vec<String>
     let mut lineas = vec![format!("Números que guarda {}:", m.bloque)];
     for (dato, n) in m.numeros.iter().take(LINEAS) {
         let cambio = antes.as_ref().and_then(|a| a.get(dato)).filter(|a| *a != n).map_or_else(String::new, |a| format!(" (antes {})", a.valor));
-        let nombre = ya_es(&t, &m.bloque, dato).map_or_else(String::new, |q| format!(" → {q}"));
+        let nombre = ya_es(&t, &m.origen(), dato).map_or_else(String::new, |q| format!(" → {q}"));
         lineas.push(format!(" {dato} = {}{cambio}{nombre}", n.valor));
     }
     if m.numeros.len() > LINEAS {
@@ -74,10 +87,10 @@ pub fn adapta(host: &mut dyn ServerHost, jugador: PlayerRef, orden: &str) -> Res
     if !m.numeros.contains_key(&dato) {
         return Err(format!("{} no guarda un número llamado «{dato}». Mira /puente mira", m.bloque));
     }
-    if let Some(q) = ya_es(&*todo(host)?, &m.bloque, &dato) {
+    if let Some(q) = ya_es(&*todo(host)?, &m.origen(), &dato) {
         return Err(format!("ese dato ya es {q}: usa ese nombre"));
     }
-    cambiar(host, |t| puro::con_adaptador(t, &nombre, &m.bloque, &dato, max))?;
+    cambiar(host, |t| puro::con_adaptador(t, &nombre, None, &m.origen(), &dato, max))?;
     let mut lineas = vec![format!("Hecho: {dato} de {} ahora es {nombre}", m.bloque)];
     if max.is_none() {
         lineas.push("No dijiste un máximo: el bloque podría llenarse de más".to_owned());
@@ -92,10 +105,10 @@ pub fn olvida(host: &mut dyn ServerHost, nombre: &str) -> Result<Vec<String>, St
     Ok(vec![format!("Quitado: {nombre}")])
 }
 
-fn cambiar(host: &mut dyn ServerHost, cambio: impl FnOnce(Option<&str>) -> Result<String, String>) -> Result<(), String> {
+pub fn cambiar(host: &mut dyn ServerHost, cambio: impl FnOnce(Option<&str>) -> Result<String, String>) -> Result<(), String> {
     let archivo = archivo(host);
     let nuevo = cambio(super::leer_texto(&archivo)?.as_deref())?;
     super::escribir_texto(&archivo, &nuevo)?;
-    super::parar();
+    super::releer();
     Ok(())
 }

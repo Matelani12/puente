@@ -57,16 +57,21 @@ pub fn pedir_abrir(host: &mut dyn ClientHost) -> bool {
 
 /// Llega del servidor: al pedirla, y como respuesta a cada petición.
 pub fn llegar(host: &mut dyn ClientHost, texto: &str) {
-    let Ok(vista) = serde_json::from_str::<Value>(texto) else { return };
+    let Ok(mut vista) = serde_json::from_str::<Value>(texto) else { return };
     let abre = vista["abre"] == true;
-    // Con la del conversor delante no se abre otra encima.
-    if (!abre && !es_esta()) || super::conversor::es_esta() {
+    // Con otra delante no se abre encima.
+    if (!abre && !es_esta()) || super::conversor::es_esta() || super::conectar::es_esta() {
         return;
     }
     {
         let mut a = abierta();
+        let antes = a.as_ref().filter(|_| !abre).map(|a| a.vista["creada"].clone());
         let nuevo = vista["aviso"].as_str().filter(|t| !t.is_empty()).map(|t| (t.to_owned(), Instant::now()));
         let aviso = nuevo.or_else(|| a.take().filter(|_| !abre).and_then(|a| a.aviso));
+        // La respuesta a «crea» no se pierde si llega otra vista antes de dibujar.
+        if let Some(creada) = antes.filter(|_| vista["creada"].is_null()) {
+            vista["creada"] = creada;
+        }
         *a = Some(Abierta { vista, pedida: Instant::now(), aviso });
     }
     // Si ya está delante el menú del puente, él mismo la enseña.
