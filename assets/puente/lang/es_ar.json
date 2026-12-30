@@ -1,3 +1,14 @@
 {
- "block.puente.conversor": "Conversor del puente"
+ "block.puente.conversor": "Conversor del puente",
+ "puente.menu.titulo": "Puente: mods conectados",
+ "puente.menu.ayuda": "Toca un mod para que el puente lo conecte o lo deje en paz",
+ "puente.menu.de_otro": "Este mundo es de otro servidor: aquí decide el servidor",
+ "puente.menu.con": "Se une con: %s",
+ "puente.menu.solo": "De momento, nada en común con los demás",
+ "puente.menu.sin_mundo": "Entra en un mundo para ver con quién se une",
+ "puente.menu.apagado": "Apagado: el puente no lo toca",
+ "puente.menu.si": "Sí",
+ "puente.menu.no": "No",
+ "puente.menu.conoce": "Conoce el puente; de momento, nada en común",
+ "puente.menu.mal": "No se guardó: %s está mal escrito"
 }

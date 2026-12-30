@@ -45,6 +45,36 @@ pub fn decir(en: bool, texto: &str) -> String {
 /// Se prueban en orden: lo concreto antes que lo general. Cada `{}` vale por cualquier texto, el más
 /// corto posible, y también se traduce.
 const FRASES: &[(&str, &str)] = &[
+    ("no se pudo recargar tras cambiar el menú: sal del mundo y vuelve a entrar", "could not reload after the menu change: leave the world and enter again"),
+    // Adaptadores
+    ("adaptador {} apagado: su mod no hace caso a los cambios", "adapter {} turned off: its mod ignores the changes"),
+    ("adaptador {}: {}", "adapter {}: {}"),
+    ("ese dato ya es {}: usa ese nombre", "that value is already {}: use that name"),
+    ("ese dato ya es {}", "that value is already {}"),
+    ("Mira un bloque de cerca y repite la orden", "Look at a block up close and repeat the command"),
+    ("{} no guarda datos", "{} stores no data"),
+    ("{} no guarda ningún número", "{} stores no numbers"),
+    ("{} no guarda un número llamado «{}». Mira /puente mira", "{} stores no number called «{}». See /puente look"),
+    ("Números que guarda {}:", "Numbers stored by {}:"),
+    ("{} = {} (antes {}) → {}", "{} = {} (was {}) → {}"),
+    ("{} = {} (antes {})", "{} = {} (was {})"),
+    ("Usa el bloque y repite la orden: el número que cambie es el que buscas", "Use the block and repeat the command: the number that changes is the one you want"),
+    ("Luego: /puente adapta <dato> <nombre> <máximo>", "Then: /puente adapt <value> <name> <maximum>"),
+    ("Uso: /puente adapta <dato> <nombre> <máximo>", "Usage: /puente adapt <value> <name> <maximum>"),
+    ("Hecho: {} de {} ahora es {}", "Done: {} of {} is now {}"),
+    ("No dijiste un máximo: el bloque podría llenarse de más", "You gave no maximum: the block could be overfilled"),
+    ("Ejemplo: /puente convierte {} puente:energia 1 10", "Example: /puente convert {} puente:energia 1 10"),
+    ("Quitado: {}", "Removed: {}"),
+    ("«{}» no vale como nombre: usa letras sin acento, números y _", "«{}» is not a valid name: use plain letters, numbers and _"),
+    ("«{}» no vale como máximo", "«{}» is not a valid maximum"),
+    ("puente-adaptadores.json está mal; no lo toco", "puente-adaptadores.json is wrong; leaving it alone"),
+    ("puente-adaptadores.json está mal ({}); no lo toco", "puente-adaptadores.json is wrong ({}); leaving it alone"),
+    ("ya tienes un {}: elige otro nombre, o quítalo con /puente desadapta", "you already have {}: pick another name, or remove it with /puente unadapt"),
+    ("no tienes ningún {}", "you have no {}"),
+    ("Esa orden la tiene que dar un jugador", "A player has to run that command"),
+    ("«{}» debe ser un número entero, 0 o más", "«{}» must be a whole number, 0 or more"),
+    ("«bloques» debe ser una lista de ids", "«bloques» must be a list of ids"),
+    ("«dato» tiene un nombre que no vale", "«dato» has a name that is not valid"),
     // Órdenes
     ("Fallos anotados: {}", "Problems noted: {}"),
     ("Funciones: {}", "Functions: {}"),
@@ -283,12 +313,18 @@ mod tests {
 
     #[test]
     fn frases_enteras() {
+        assert_eq!(
+            traducir("adaptador a:b apagado: su mod no hace caso a los cambios"),
+            "adapter a:b turned off: its mod ignores the changes"
+        );
         for (es, en) in [
             ("Conexión automática: 14 objetos de 2 mods; 70 dudosos sin tocar (44 ms)", "Automatic connection: 14 items from 2 mods; 70 unsure, left alone (44 ms)"),
             ("Mal: Tuya 2: falta «suma»", "Wrong: Yours 2: “suma” is missing"),
             ("Mal: a:b: la cantidad debe ser un entero entre 1 y 9", "Wrong: a:b: the amount must be a whole number between 1 and 9"),
             ("a:tin → c:ingots/tin (horno: a:raw → a:tin)", "a:tin → c:ingots/tin (furnace: a:raw → a:tin)"),
             (" puente:vida (Vida)", " puente:vida (Health)"),
+            (" Water = 4 (antes 3) → a:b", " Water = 4 (was 3) → a:b"),
+            (" Water = 4 (antes 3)", " Water = 4 (was 3)"),
             (" magia:poder (Poder): 34 objetos", " magia:poder (Poder): 34 items"),
             ("a:x con c:y: no hay un objeto registrado para lo que saldría", "a:x with c:y: there is no item for what would come out"),
             ("a:x: sin tocar, se llama como dust pero nada más lo confirma", "a:x: left alone, named like dust but nothing else confirms it"),

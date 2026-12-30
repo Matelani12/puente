@@ -2,11 +2,12 @@
 //! recetas de todos y suma las etiquetas comunes que faltan (ver CONTRATO.md).
 pub mod puro;
 
+use crate::menu::puro::{Parejas, mod_de, unir};
 use crate::nucleo::puro::Excepciones;
 use serde_json::{Value, json};
 use mod_api::{AddServerReloadListenersEvent, FileToIdConverter, Identifier, PackType, ReloadResourceError, ServerHost, ServerReloadContext, ServerReloadListener};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
@@ -70,6 +71,7 @@ pub fn escuchar_recargas(event: &mut AddServerReloadListenersEvent<'_>) {
         ("puente:recetas", "recipe", &RECETAS_NUEVAS),
         ("puente:etiquetas", "tags/item", &ETIQUETAS_NUEVAS),
         ("puente:reglas", crate::formas::CARPETA, &crate::formas::REGLAS_NUEVAS),
+        ("puente:adaptadores", crate::formas::CARPETA_ADAPTADORES, &crate::formas::ADAPTADORES_NUEVOS),
     ] {
         let (Ok(id), Ok(convertidor)) = (Identifier::parse(nombre), FileToIdConverter::json(carpeta)) else { continue };
         if let Err(error) = event.listeners.add_listener(id, convertidor, Arc::new(Lector(destino))) {
@@ -84,10 +86,51 @@ pub fn nuevos(de: &Nuevos) -> BTreeMap<String, Vec<u8>> {
 
 /// Los dos sitios de las excepciones; el segundo se edita desde Archivos en el teléfono.
 pub fn archivos_de_excepciones(host: &dyn ServerHost) -> Vec<PathBuf> {
-    vec![
-        host.config_dir().join("puente").join("excepciones.json"),
-        host.instance_dir().join("sunrise-mods").join("puente-excepciones.json"),
-    ]
+    sitios_de_excepciones(host.config_dir(), &host.instance_dir()).into()
+}
+
+pub fn sitios_de_excepciones(config: &Path, instancia: &Path) -> [PathBuf; 2] {
+    [config.join("puente").join("excepciones.json"), instancia.join("sunrise-mods").join("puente-excepciones.json")]
+}
+
+/// Qué mods comparten materiales, o recetas que el puente calculó.
+pub fn parejas() -> Parejas {
+    let mut p = Parejas::new();
+    let v = visto();
+    let Some(v) = v.as_ref() else { return p };
+    let mut juntos: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for (etiqueta, dentro) in v.etiquetas.iter().filter(|(t, _)| puro::es_comun(t)) {
+        juntos.entry(etiqueta).or_default().extend(dentro.iter().map(|o| mod_de(o)));
+    }
+    for c in &v.resultado.conexiones {
+        juntos.entry(&c.etiqueta).or_default().insert(mod_de(&c.objeto));
+    }
+    for mods in juntos.into_values() {
+        unir(&mut p, mods);
+    }
+    for c in &v.calculadas {
+        let tipo = c.receta["type"].as_str().map_or("", mod_de);
+        // `puente:mod/cosa…`: lo que se nombra dentro de la receta dice de quién es.
+        let mut cosas = BTreeSet::new();
+        nombrados(&c.receta, &mut cosas);
+        unir(&mut p, cosas.into_iter().map(mod_de).chain([tipo]));
+    }
+    p
+}
+
+pub fn mods_con_objetos() -> BTreeSet<String> {
+    visto().as_ref().map(|v| v.objetos.iter().map(|o| mod_de(o).to_owned()).collect()).unwrap_or_default()
+}
+
+fn nombrados<'a>(v: &'a Value, sale: &mut BTreeSet<&'a str>) {
+    match v {
+        Value::String(s) if !s.starts_with('#') => {
+            sale.insert(s);
+        }
+        Value::Array(a) => a.iter().for_each(|x| nombrados(x, sale)),
+        Value::Object(o) => o.values().for_each(|x| nombrados(x, sale)),
+        _ => {}
+    }
 }
 
 /// `ns:tags/item/a/b.json` → `ns:a/b`.

@@ -1081,6 +1081,10 @@ fn material_en<'a>(id: &'a str, materiales: &BTreeSet<&str>) -> Option<(&'a str,
 }
 
 /// `c:<carpeta>/<x>` → (carpeta, prefijo, material).
+pub fn es_comun(tag: &str) -> bool {
+    comun(tag).is_some()
+}
+
 fn comun(tag: &str) -> Option<(&'static str, &'static str, &str)> {
     let (carpeta, x) = tag.strip_prefix("c:")?.split_once('/')?;
     let carpeta = *CARPETAS.iter().find(|c| **c == carpeta)?;

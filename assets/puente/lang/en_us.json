@@ -1,3 +1,14 @@
 {
- "block.puente.conversor": "Bridge Converter"
+ "block.puente.conversor": "Bridge Converter",
+ "puente.menu.titulo": "Puente: connected mods",
+ "puente.menu.ayuda": "Tap a mod to let Puente connect it or leave it alone",
+ "puente.menu.de_otro": "This world belongs to another server: the server decides",
+ "puente.menu.con": "Connects with: %s",
+ "puente.menu.solo": "Nothing in common with the others yet",
+ "puente.menu.sin_mundo": "Enter a world to see what it connects with",
+ "puente.menu.apagado": "Off: Puente leaves it alone",
+ "puente.menu.si": "Yes",
+ "puente.menu.no": "No",
+ "puente.menu.conoce": "Works with Puente; nothing in common yet",
+ "puente.menu.mal": "Not saved: %s is badly written"
 }

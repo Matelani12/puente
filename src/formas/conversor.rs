@@ -1,10 +1,12 @@
 //! El conversor: un bloque que cada segundo toma del bloque de detrás y da al de delante
 //! según las reglas de `convierte`. Sin reglas no hace nada.
-use super::{Sitio, convertir, juego, leer, puro::Regla, todo};
+use super::{Sitio, Todo, convertir, juego, leer, puro::Regla, todo};
 use mod_api::{
     BlockEntityPart, BlockEntityTickEvent, BlockMetadata, BlockPart, BlockState, Direction, Host, HostBlockStates, HostSide, InteractionResult, LevelRef, LevelSide, PlacementSource, Registrar, ServerHost,
     StateForPlacementEvent, Text, UseWithoutItemEvent,
 };
+
+use std::sync::{Mutex, MutexGuard};
 
 const BLOQUE: &str = "puente:conversor";
 
@@ -95,13 +97,42 @@ impl BlockEntityPart for Conversor {
         }
         let Some(d) = nivel.block_state(host, pos).and_then(|s| hacia(host, s)) else { return };
         let Ok(t) = todo(host) else { return };
-        let (de, a) = vecinos(nivel, pos, d);
-        let _peticion = crate::nucleo::puro::Peticion::abrir();
-        for p in &t.reglas {
-            let Some(Regla::Conversion(c)) = p.en_marcha() else { continue };
-            if let Err(error) = convertir(host, &t, c, &de, &a) {
-                crate::nucleo::anotar(format!("la regla {} falló: {error}", p.nombre));
-            }
+        hacer(host, &t, (nivel, pos, d), false);
+        if t.reglas.iter().any(|p| matches!(p.en_marcha(), Some(Regla::Conversion(c)) if t.adaptada(c))) {
+            pendientes().push((nivel, pos));
+        }
+    }
+}
+
+fn hacer(host: &mut dyn ServerHost, t: &Todo, (nivel, pos, d): (LevelRef, [i32; 3], Direction), adaptadas: bool) {
+    let (de, a) = vecinos(nivel, pos, d);
+    let _peticion = crate::nucleo::puro::Peticion::abrir();
+    for p in &t.reglas {
+        let Some(Regla::Conversion(c)) = p.en_marcha() else { continue };
+        if t.adaptada(c) != adaptadas {
+            continue;
+        }
+        if let Err(error) = convertir(host, t, c, &de, &a) {
+            crate::nucleo::anotar(format!("la regla {} falló: {error}", p.nombre));
+        }
+    }
+}
+
+/// Los conversores con reglas de adaptadores. Se hacen al empezar el turno siguiente, que es
+/// cuando el juego hace las órdenes, y no mientras los bloques trabajan.
+static PENDIENTES: Mutex<Vec<(LevelRef, [i32; 3])>> = Mutex::new(Vec::new());
+
+fn pendientes() -> MutexGuard<'static, Vec<(LevelRef, [i32; 3])>> {
+    PENDIENTES.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub fn pulso(host: &mut dyn ServerHost, t: &Todo) {
+    let todos = std::mem::take(&mut *pendientes());
+    for (nivel, pos) in todos {
+        // Entre un turno y otro pueden haberlo quitado.
+        let estado = nivel.block_state(host, pos).filter(|s| nivel.is_loaded(host, pos) && s.block().id(host) == Some(BLOQUE));
+        if let Some(d) = estado.and_then(|s| hacia(host, s)) {
+            hacer(host, t, (nivel, pos, d), true);
         }
     }
 }

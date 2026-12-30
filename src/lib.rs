@@ -5,9 +5,10 @@ mod formas;
 mod idioma;
 mod jei;
 mod material;
+mod menu;
 mod nucleo;
 
-use mod_api::{AddServerReloadListenersEvent, Command, CommandArgumentValue, CommandInvocation, CommandSource, DataPackFilesEvent, Hooks, HostRegistries, HostSide, ItemCraftedEvent, LivingDeathPostEvent, LivingEntityUseItemFinishEvent, PlayerDestroyedBlockEvent, Registrar, RegisterCommandsEvent, RegistrationContext, RegistryKey, RegistryOptions, ReloadContext, ServerHost, ServerStartedEvent, ServerStoppedEvent, ServerTickEvent, ServerTickPhase, TagsUpdateCause, TagsUpdatedEvent, Text};
+use mod_api::{AddServerReloadListenersEvent, ClientHost, Command, CommandArgumentValue, CommandInvocation, CommandSource, DataPackFilesEvent, Hooks, HostRegistries, HostSide, ItemCraftedEvent, LivingDeathPostEvent, LivingEntityUseItemFinishEvent, PlayerDestroyedBlockEvent, PlayerRef, Registrar, RegisterCommandsEvent, RegistrationContext, RegistryKey, RegistryOptions, ReloadContext, ScreenClosingEvent, ScreenInitPostEvent, ScreenRenderPostEvent, ServerHost, ServerStartedEvent, ServerStoppedEvent, ServerTickEvent, ServerTickPhase, TagsUpdateCause, TagsUpdatedEvent, Text};
 use nucleo::Puerta;
 use std::sync::Arc;
 
@@ -74,6 +75,7 @@ impl Hooks for Puente {
         jei::publicar(r);
         jei::conexiones::registrar(r);
         formas::conversor::registrar(r);
+        menu::registrar(r);
     }
 
     fn server_started(&self, host: &mut dyn ServerHost, _: &mut ServerStartedEvent) {
@@ -102,12 +104,27 @@ impl Hooks for Puente {
         nucleo::parar();
         auto::parar();
         formas::parar();
+        menu::parar();
     }
 
     fn server_tick(&self, host: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
         if matches!(event.phase, ServerTickPhase::ServerTickStart { world_running: true }) {
+            nucleo::pulso(host);
             formas::pulso(host);
+            menu::pulso(host);
         }
+    }
+
+    fn screen_init_post(&self, host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {
+        menu::montar(host, event);
+    }
+
+    fn screen_render_post(&self, host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
+        menu::pintar(host, event);
+    }
+
+    fn screen_closing(&self, host: &dyn ClientHost, event: &mut ScreenClosingEvent<'_>) {
+        menu::cerrar(host, event.screen.mod_screen == Some("puente"));
     }
 
     fn living_death_post(&self, host: &mut dyn ServerHost, event: &mut LivingDeathPostEvent<'_>) {
@@ -185,6 +202,26 @@ impl Hooks for Puente {
         for uso in ["puente reglas", "puente rules"] {
             event.commands.push(Command::new(uso).executes(|host: &mut dyn ServerHost, source: &CommandSource, _| {
                 let lineas = formas::reglas(host, idioma_de(source));
+                decir(host, source, lineas);
+                Ok(1)
+            }));
+        }
+        // Como `/data`: ver y cambiar lo que guarda un bloque pide permiso de trucos.
+        type Mira = fn(&mut dyn ServerHost, PlayerRef, &str) -> Result<Vec<String>, String>;
+        let mirar: [(&str, Mira); 6] = [
+            ("puente mira", |host, jugador, _| formas::mirar::mira(host, jugador)),
+            ("puente look", |host, jugador, _| formas::mirar::mira(host, jugador)),
+            ("puente adapta <orden:text>", formas::mirar::adapta),
+            ("puente adapt <orden:text>", formas::mirar::adapta),
+            ("puente desadapta <orden:text>", |host, _, orden| formas::mirar::olvida(host, orden)),
+            ("puente unadapt <orden:text>", |host, _, orden| formas::mirar::olvida(host, orden)),
+        ];
+        for (uso, hace) in mirar {
+            event.commands.push(Command::op(uso, 2).executes(move |host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInvocation| {
+                let lineas = match source {
+                    CommandSource::Player { player, .. } => hace(host, *player, &argumento(command, "orden")).unwrap_or_else(|e| vec![e]),
+                    _ => vec!["Esa orden la tiene que dar un jugador".to_owned()],
+                };
                 decir(host, source, lineas);
                 Ok(1)
             }));

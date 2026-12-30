@@ -1,24 +1,28 @@
 //! Formas comunes y reglas, fuera del núcleo: junta lo que cada mod dice que tiene
 //! (cantidades, sucesos, valores) y hace lo que mandan las reglas escritas en datos.
 //! Habla con los mods solo por la puerta. No conoce a ninguno (ver CONTRATO.md).
+mod adaptador;
 pub mod conversor;
 pub mod juego;
+pub mod mirar;
 pub mod puro;
 
 use crate::auto;
 use crate::idioma::decir;
+use crate::menu::puro::{Parejas, mod_de, unir};
 use crate::nucleo::{self, puro::Peticion};
 use mod_api::{ActiveEffect, Direction, LevelRef, PlayerRef, ServerHost};
 use puro::{Cantidad, Condicion, Conversion, Cuando, Donde, Reaccion, Regla};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 pub const CARPETA: &str = "puente/reglas";
+pub const CARPETA_ADAPTADORES: &str = "puente/adaptadores";
 const FIRMA: &str = "puente:cantidad";
 /// Lee o suma cualquier cantidad por su nombre, sin saber de qué mod es.
 const SERVICIO: &str = "puente:cantidad";
@@ -28,6 +32,7 @@ const VALOR_DE: &str = "puente:valor_de";
 
 /// Los archivos de reglas de todos los mods y datapacks, según se van recargando.
 pub static REGLAS_NUEVAS: auto::Nuevos = Mutex::new(BTreeMap::new());
+pub static ADAPTADORES_NUEVOS: auto::Nuevos = Mutex::new(BTreeMap::new());
 
 struct Puesta {
     nombre: String,
@@ -64,6 +69,8 @@ fn guardado() -> MutexGuard<'static, Option<Arc<Todo>>> {
 
 pub fn parar() {
     *guardado() = None;
+    adaptador::olvidar();
+    mirar::olvidar();
 }
 
 /// Dónde se lee o se suma: un jugador, un sitio del mundo, o los dos.
@@ -79,7 +86,20 @@ fn archivo_del_usuario(host: &dyn ServerHost) -> PathBuf {
 }
 
 fn texto_del_usuario(host: &dyn ServerHost) -> Result<Option<String>, String> {
-    match std::fs::read_to_string(archivo_del_usuario(host)) {
+    leer_texto(&archivo_del_usuario(host))
+}
+
+pub fn escribir_texto(archivo: &Path, texto: &str) -> Result<(), String> {
+    if let Some(carpeta) = archivo.parent() {
+        std::fs::create_dir_all(carpeta).map_err(|e| e.to_string())?;
+    }
+    // Primero aparte y luego se cambia: si el teléfono cierra el juego a medias, queda el viejo entero.
+    let aparte = archivo.with_extension("json.nuevo");
+    std::fs::write(&aparte, texto).and_then(|()| std::fs::rename(&aparte, archivo)).map_err(|e| e.to_string())
+}
+
+pub fn leer_texto(archivo: &Path) -> Result<Option<String>, String> {
+    match std::fs::read_to_string(archivo) {
         Ok(t) => Ok(Some(t)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.to_string()),
@@ -108,6 +128,8 @@ fn todo(host: &mut dyn ServerHost) -> Result<Arc<Todo>, String> {
             }
         }
     }
+    t.leer_adaptadores(host);
+    adaptador::olvidar();
     t.leer_reglas(host);
     for fallo in &t.fallos {
         log::warn!("puente: {fallo}");
@@ -148,6 +170,35 @@ impl Todo {
             }
         }
         Ok(())
+    }
+
+    /// Si el mod ya ofrece esa cantidad él mismo, vale la suya.
+    fn leer_adaptadores(&mut self, host: &dyn ServerHost) {
+        let mut todos: Vec<(String, String)> =
+            auto::nuevos(&ADAPTADORES_NUEVOS).into_iter().map(|(n, b)| (n, String::from_utf8_lossy(&b).into_owned())).collect();
+        match leer_texto(&mirar::archivo(host)).and_then(|t| puro::adaptadores_del_usuario(t.as_deref())) {
+            Ok(mios) => todos.extend(mios.into_iter().map(|(n, v)| (n, v.to_string()))),
+            Err(e) => self.fallos.push(e),
+        }
+        for (nombre, texto) in todos {
+            let c = match puro::leer_adaptador(&texto) {
+                Ok(c) => c,
+                Err(e) => {
+                    self.fallos.push(format!("adaptador {nombre}: {e}"));
+                    continue;
+                }
+            };
+            if c.adaptador.iter().flat_map(|a| &a.bloques).any(|b| nucleo::mod_apagado(mod_de(b))) {
+                continue;
+            }
+            // Con dos nombres, el mismo dato burlaría la cuenta de las vueltas.
+            let otro = self.cantidades.iter().find(|(_, x)| x.adaptador.as_ref().zip(c.adaptador.as_ref()).is_some_and(|(x, a)| x.choca(a)));
+            if let Some((otro, _)) = otro {
+                self.fallos.push(format!("adaptador {nombre}: ese dato ya es {otro}"));
+                continue;
+            }
+            self.cantidades.entry(nombre).or_insert(c);
+        }
     }
 
     /// Primero las del usuario: si dos chocan, gana la suya.
@@ -216,6 +267,11 @@ impl Todo {
         self.valores.get(valor)?.1.get(objeto).copied()
     }
 
+    /// Si la regla toca algo que se lee con un adaptador.
+    fn adaptada(&self, c: &Conversion) -> bool {
+        [&c.de, &c.a].into_iter().any(|q| self.cantidades.get(q).is_some_and(|x| x.adaptador.is_some()))
+    }
+
     fn titulo(&self, nombre: &str) -> String {
         self.cantidades.get(nombre).map_or_else(|| nombre.to_owned(), |c| c.titulo.clone())
     }
@@ -252,6 +308,9 @@ fn leer(host: &mut dyn ServerHost, t: &Todo, nombre: &str, sitio: &Sitio) -> Res
         return r;
     }
     let Some(c) = t.cantidades.get(nombre) else { return Ok(None) };
+    if let Some(a) = &c.adaptador {
+        return Ok(adaptador::leer(host, nombre, a, sitio));
+    }
     match peticion(host, nombre, c, sitio, json!({"op": "leer"}))? {
         Some(v) => puro::leer_respuesta(&v).map_err(|e| format!("{nombre}: {e}")),
         None => Ok(None),
@@ -268,6 +327,9 @@ fn sumar(host: &mut dyn ServerHost, t: &Todo, nombre: &str, sitio: &Sitio, n: i6
         return r;
     }
     let Some(c) = t.cantidades.get(nombre) else { return Ok(0) };
+    if let Some(a) = &c.adaptador {
+        return Ok(adaptador::sumar(host, nombre, a, sitio, n, simular));
+    }
     match peticion(host, nombre, c, sitio, json!({"op": "sumar", "cantidad": n, "simular": simular}))? {
         Some(v) => puro::leer_sumado(&v, n).map_err(|e| format!("{nombre}: {e}")),
         None => Ok(0),
@@ -428,6 +490,10 @@ fn convertir(host: &mut dyn ServerHost, t: &Todo, c: &Conversion, de: &Sitio, a:
 
 /// Un segundo del mundo: las reglas de «cada tantos segundos», por jugador.
 pub fn pulso(host: &mut dyn ServerHost) {
+    if let Ok(t) = todo(host) && t.cantidades.values().any(|c| c.adaptador.is_some()) {
+        adaptador::vigilar(host, &t);
+        conversor::pulso(host, &t);
+    }
     static PULSOS: AtomicU64 = AtomicU64::new(0);
     let pulso = PULSOS.fetch_add(1, Ordering::Relaxed) + 1;
     if !pulso.is_multiple_of(20) {
@@ -500,6 +566,21 @@ pub fn servicio(host: &mut dyn ServerHost, nombre: &str, args: &Value) -> Result
 // ---- Lo que se ve en el chat ----
 
 /// Las líneas cortas para `/puente`.
+/// Qué mods unen las reglas en marcha.
+pub fn parejas(p: &mut Parejas) {
+    let t = guardado().clone();
+    let Some(t) = t else { return };
+    for r in t.reglas.iter().filter_map(Puesta::en_marcha) {
+        let (cantidades, suceso, valores) = r.necesita();
+        let dueno = |q: &str| match t.cantidades.get(q).and_then(|c| c.adaptador.as_ref()) {
+            Some(a) => a.bloques.iter().map(|b| mod_de(b).to_owned()).collect(),
+            None => vec![mod_de(q).to_owned()],
+        };
+        let mods: Vec<String> = cantidades.into_iter().chain(suceso).chain(valores).flat_map(dueno).collect();
+        unir(p, mods.iter().map(String::as_str));
+    }
+}
+
 pub fn resumen(host: &mut dyn ServerHost) -> Vec<String> {
     let Ok(t) = todo(host) else { return Vec::new() };
     let (mal, bien): (Vec<_>, Vec<_>) = t.reglas.iter().partition(|p| p.regla.is_err());
@@ -600,12 +681,7 @@ fn lineas_de_reglas(host: &mut dyn ServerHost, en: bool, solo_mias: bool) -> Vec
 /// Cambia el archivo del usuario y cuenta cómo quedó.
 pub fn editar(host: &mut dyn ServerHost, en: bool, cambio: impl FnOnce(Option<&str>) -> Result<String, String>) -> Vec<String> {
     let archivo = archivo_del_usuario(host);
-    let hecho = texto_del_usuario(host).and_then(|t| cambio(t.as_deref())).and_then(|nuevo| {
-        if let Some(carpeta) = archivo.parent() {
-            std::fs::create_dir_all(carpeta).map_err(|e| e.to_string())?;
-        }
-        std::fs::write(&archivo, nuevo).map_err(|e| e.to_string())
-    });
+    let hecho = texto_del_usuario(host).and_then(|t| cambio(t.as_deref())).and_then(|nuevo| escribir_texto(&archivo, &nuevo));
     if let Err(e) = hecho {
         return vec![e];
     }

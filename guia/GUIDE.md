@@ -64,7 +64,25 @@ Ready to use: `puente:energia` (energy), `puente:vida` (health), `puente:comida`
 drink) and `puente:fabricar` (craft). A rule that names a missing mod waits, with no error. Players can add rules or
 switch them off.
 
-## 4. Check it in the game
+## 4. Connect a mod that does not know Puente (one file)
+
+Many blocks store a number: water, heat, fuel… An **adapter** turns it into an amount that rules can use.
+
+1. Look at the block in the game and type `/puente look`. It lists its numbers. Use the machine and look again: the one that changed is yours.
+2. Create `data/<your_mod>/puente/adaptadores/agua.json`. The keys are in Spanish: `nombre` (name), `bloques` (blocks),
+   `dato` (which number), `max` (how much fits):
+
+       {"nombre": "Crucible water", "bloques": ["other_mod:crucible"], "dato": "Water", "max": 1000}
+
+3. Now `<your_mod>:agua` works in a rule.
+
+If the block does not store the number while empty, add `"si_falta": 0` (value when missing). A number inside another uses
+a dot: `"Tank.Level"`. If the other mod keeps putting its own number back, the adapter turns itself off and `/puente` says so.
+
+Players can do the same without files (operators only) while looking at the block: `/puente adapt Water water 1000` creates
+`mio:water`, and `/puente unadapt water` removes it.
+
+## 5. Check it in the game
 
 | Command | What it tells |
 |---|---|

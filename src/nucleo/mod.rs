@@ -19,6 +19,8 @@ struct Estado {
     listo: bool,
     mods: BTreeMap<String, (Anuncio, Puerta)>,
     rechazados: BTreeMap<String, String>,
+    /// Los que estaban apagados al abrir el mundo: se les pregunta si se encienden.
+    dormidos: BTreeMap<String, Puerta>,
     exc: Excepciones,
     archivos: Vec<PathBuf>,
     fallos_de_archivo: Vec<String>,
@@ -35,6 +37,7 @@ static ESTADO: Mutex<Estado> = Mutex::new(Estado {
     listo: false,
     mods: BTreeMap::new(),
     rechazados: BTreeMap::new(),
+    dormidos: BTreeMap::new(),
     exc: Excepciones::VACIAS,
     archivos: Vec::new(),
     fallos_de_archivo: Vec::new(),
@@ -121,6 +124,7 @@ pub fn arrancar(host: &mut dyn ServerHost, proveedores: Vec<(String, Puerta)>, a
         e.listo = false;
         e.mods.clear();
         e.rechazados.clear();
+        e.dormidos.clear();
         e.incidentes.clear();
         e.archivos = archivos;
         e.leer_excepciones();
@@ -128,27 +132,62 @@ pub fn arrancar(host: &mut dyn ServerHost, proveedores: Vec<(String, Puerta)>, a
         e.exc.clone()
     };
     for (id, puerta) in proveedores {
-        let anuncio = if exc.apaga_mod(&id) {
-            Err("apagado por las excepciones".to_owned())
+        if exc.apaga_mod(&id) {
+            log::info!("puente: {id}: apagado por las excepciones");
+            let mut e = estado();
+            e.rechazados.insert(id.clone(), "apagado por las excepciones".to_owned());
+            e.dormidos.insert(id, puerta);
         } else {
-            llamar(host, &puerta, "anuncio", "{}").and_then(|texto| puro::leer_anuncio(&id, &texto))
-        };
-        let mut e = estado();
-        match anuncio {
-            Ok(anuncio) => {
-                log::info!("puente: aceptado {id} {}", anuncio.version);
-                e.mods.insert(id, (anuncio, puerta));
-            }
-            Err(motivo) => {
-                log::warn!("puente: rechazado {id}: {motivo}");
-                e.rechazados.insert(id, motivo);
-            }
+            admitir(host, id, puerta);
         }
     }
-    let destinos: Vec<(String, Puerta, bool)> = {
+    estado().listo = true;
+    avisar_listo(host, None);
+}
+
+fn admitir(host: &mut dyn ServerHost, id: String, puerta: Puerta) {
+    let anuncio = llamar(host, &puerta, "anuncio", "{}").and_then(|texto| puro::leer_anuncio(&id, &texto));
+    let mut e = estado();
+    match anuncio {
+        Ok(anuncio) => {
+            log::info!("puente: aceptado {id} {}", anuncio.version);
+            e.rechazados.remove(&id);
+            e.mods.insert(id, (anuncio, puerta));
+        }
+        Err(motivo) => {
+            log::warn!("puente: rechazado {id}: {motivo}");
+            e.rechazados.insert(id, motivo);
+        }
+    }
+}
+
+/// Al empezar un turno: los que estaban apagados al abrir el mundo y ya no lo están entran ahora.
+pub fn pulso(host: &mut dyn ServerHost) {
+    let despiertan: BTreeMap<String, Puerta> = {
         let mut e = estado();
-        e.listo = true;
-        e.vivos().map(|(id, (a, p))| (id.clone(), p.clone(), a.escucha.iter().any(|t| t == LISTO))).collect()
+        if !e.listo || e.dormidos.is_empty() {
+            return;
+        }
+        let (siguen, despiertan) = std::mem::take(&mut e.dormidos).into_iter().partition(|(id, _)| e.exc.apaga_mod(id));
+        e.dormidos = siguen;
+        despiertan
+    };
+    if despiertan.is_empty() {
+        return;
+    }
+    let ids: Vec<String> = despiertan.keys().cloned().collect();
+    for (id, puerta) in despiertan {
+        admitir(host, id, puerta);
+    }
+    estado().olvidar_todo();
+    avisar_listo(host, Some(&ids));
+}
+
+/// A todos, o solo a los que acaban de entrar.
+fn avisar_listo(host: &mut dyn ServerHost, solo: Option<&[String]>) {
+    let destinos: Vec<(String, Puerta, bool)> = {
+        let e = estado();
+        e.vivos().filter(|(id, _)| solo.is_none_or(|s| s.contains(id))).map(|(id, (a, p))| (id.clone(), p.clone(), a.escucha.iter().any(|t| t == LISTO))).collect()
     };
     let aviso = json!({"tipo": LISTO, "origen": "puente", "valor": {"contrato": [puro::CONTRATO.0, puro::CONTRATO.1]}}).to_string();
     for (id, puerta, escucha) in destinos {
@@ -175,6 +214,7 @@ pub fn parar() {
     e.listo = false;
     e.mods.clear();
     e.rechazados.clear();
+    e.dormidos.clear();
     e.incidentes.clear();
     e.olvidar_todo();
 }
@@ -183,6 +223,20 @@ pub fn parar() {
 pub fn generacion(tipos: &[&str]) -> Option<u64> {
     let e = estado();
     e.listo.then(|| tipos.iter().map(|t| e.generacion(t)).max().unwrap_or(e.base))
+}
+
+/// Si hay un mundo de aquí abierto y todos los mods ya respondieron.
+pub fn listo() -> bool {
+    estado().listo
+}
+
+/// Los mods que hablan con el puente por su puerta.
+pub fn aceptados() -> std::collections::BTreeSet<String> {
+    mods()["aceptados"].as_array().into_iter().flatten().filter_map(|a| a["mod"].as_str().map(str::to_owned)).collect()
+}
+
+pub fn mod_apagado(id: &str) -> bool {
+    estado().exc.apaga_mod(id)
 }
 
 /// Si el usuario apagó ese tipo.

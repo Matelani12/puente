@@ -52,7 +52,24 @@ Ya puedes usar `puente:energia`, `puente:vida`, `puente:comida`, `puente:niveles
 sucesos `puente:matar`, `puente:romper`, `puente:consumir` y `puente:fabricar`. Si nombras otro mod y no está, la regla
 espera sin dar error. El jugador puede añadir o apagar reglas.
 
-## 4. Compruébalo en el juego
+## 4. Conecta un mod que no conoce el puente (un archivo)
+
+Muchos bloques guardan un número: agua, calor, combustible… Un **adaptador** lo convierte en una cantidad para las reglas.
+
+1. Mira el bloque en el juego y escribe `/puente mira`. Salen sus números. Usa la máquina y vuelve a mirar: el que cambió es el tuyo.
+2. Crea `data/<tu_mod>/puente/adaptadores/agua.json`:
+
+       {"nombre": "Agua del crisol", "bloques": ["otro_mod:crisol"], "dato": "Water", "max": 1000}
+
+3. Ya puedes usar `<tu_mod>:agua` en una regla.
+
+`max` es lo que cabe. Si el bloque no guarda el número cuando está vacío, añade `"si_falta": 0`. Un número dentro de otro
+va con punto: `"Tanque.Nivel"`. Si el otro mod vuelve a poner su número, el adaptador se apaga solo y `/puente` lo dice.
+
+El jugador puede hacer lo mismo sin archivos (hace falta ser operador), mirando el bloque:
+`/puente adapta Water agua 1000` crea `mio:agua`, y `/puente desadapta agua` lo quita.
+
+## 5. Compruébalo en el juego
 
 | Orden | Qué dice |
 |---|---|

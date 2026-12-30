@@ -324,3 +324,21 @@ el registro del juego no se traducen. Órdenes en inglés: `why`, `mechanics`, `
 Órdenes: `/puente mecanicas`, `/puente reglas`; con permisos, `/puente une <suceso> <cosa> <cantidad>`,
 `/puente convierte <de> <a> <gasta> <da>` y `/puente quita <n>`. Se apagan todas con
 `{"tipos": ["puente:regla"]}` en las excepciones. Ejemplos completos: `pruebas/formas/`.
+
+## Adaptadores (desde la 0.10.0)
+
+`data/<mod>/puente/adaptadores/<x>.json` crea la cantidad `<mod>:<x>` (de un lugar) a partir de un número que guarda un bloque ajeno:
+
+    {"nombre": "Agua", "bloques": ["mod:bloque"], "dato": "a.b", "max": 1000, "si_falta": 0}
+
+- `dato` es el camino dentro de los datos del bloque. `si_falta` es opcional: sin él, un bloque sin ese dato no cuenta.
+- Dos adaptadores no pueden usar el mismo dato del mismo bloque: el segundo se rechaza. Así una regla no da recursos gratis.
+- Los del jugador están en `sunrise-mods/puente-adaptadores.json` y se llaman `mio:<x>`.
+- Se lee y se escribe como la orden `/data`, y el mod dueño se entera. Si un bloque repone su número 3 veces seguidas, el
+  adaptador se apaga hasta recargar.
+- Un mod apagado en las excepciones no se adapta.
+
+## Menú (desde la 0.10.0)
+
+Opciones → Mods → Puente → Config: los mods con los que se une cada uno y un interruptor. Escribe `mods` en
+`sunrise-mods/puente-excepciones.json` y recarga al cerrarlo. En el servidor de otro solo se mira.
